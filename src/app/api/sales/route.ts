@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     const computedItems = normalized.map((item) => {
       const product = productBySku.get(item.skuCode)!;
       const unitPrice = Number(item.priceMode === "wholesale"
-        ? product.wholesalePrice ?? product.retailPrice ?? 0
+        ? product.wholesalePrice || product.retailPrice || 0
         : product.retailPrice ?? 0);
       if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new Error("INVALID_PRICE");
       return {
