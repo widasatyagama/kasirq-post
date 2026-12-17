@@ -15,8 +15,9 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const amount = Number(body.amount);
-    const type = typeof body.type === "string" ? body.type.trim() : "";
-    if (!Number.isFinite(amount) || amount <= 0 || !["Masuk", "Pemasukan", "Keluar", "Pengeluaran"].includes(type)) {
+    const rawType = typeof body.type === "string" ? body.type.trim().toLowerCase() : "";
+    const type = rawType === "masuk" || rawType === "pemasukan" ? "Masuk" : rawType === "keluar" || rawType === "pengeluaran" ? "Keluar" : "";
+    if (!Number.isFinite(amount) || amount <= 0 || !type) {
       return NextResponse.json({ success: false, error: "Jenis dan nominal transaksi keuangan tidak valid." }, { status: 400 });
     }
     const record = await prisma.finance.create({
