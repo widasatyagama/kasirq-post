@@ -98,6 +98,10 @@ export async function POST(request: Request) {
       };
     });
     const total = Number(computedItems.reduce((sum, item) => sum + item.subtotal, 0).toFixed(2));
+    const expectedTotal = body.total === undefined ? null : num(body.total);
+    if (expectedTotal !== null && (!Number.isFinite(expectedTotal) || Math.abs(expectedTotal - total) > 0.01)) {
+      return NextResponse.json({ success: false, error: "Harga atau total keranjang berubah. Muat ulang produk dan periksa transaksi sebelum membayar." }, { status: 409 });
+    }
     const paid = isDebt ? Math.max(0, num(body.pay ?? body.payAmount ?? 0)) :
       paymentMethod === "Transfer" ? total : num(body.pay ?? body.payAmount);
     if (!Number.isFinite(paid) || paid < 0 || paid > total && isDebt || !isDebt && paid < total) {
