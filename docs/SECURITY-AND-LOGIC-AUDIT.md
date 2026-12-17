@@ -21,12 +21,13 @@ Branch: `audit/logic-security-baseline`
 - Migration baseline menggunakan `CREATE TABLE IF NOT EXISTS`; migration tambahan hanya menambah kolom `phone` untuk supplier dan membuat tabel baru kategori, stock movements, pembelian, serta item pembelian.
 - Kategori awal di-seed dari nilai kategori produk yang sudah ada tanpa mengubah baris produk.
 - Halaman barang, SKU, kasir, pelanggan, supplier, penjualan, piutang, keuangan, dan dashboard dialihkan ke API server; akses Supabase JS langsung dari browser di halaman-halaman tersebut dihapus.
-- Pembuatan produk mencatat stok awal. Penyesuaian stok, penjualan, pembelian, pembatalan pembelian/penjualan, dan pembayaran piutang menggunakan transaksi database.
-- Pembatalan transaksi mengembalikan stok dan membuat catatan pembalik pada buku keuangan.
+- Pembuatan produk mencatat stok awal. Penyesuaian stok, penjualan, pembelian, pembatalan pembelian/penjualan, dan pembayaran piutang menggunakan transaksi database serta row lock untuk mencegah race condition pada stok/piutang dan pembatalan ganda.
+- Pembatalan transaksi mengembalikan stok dan membuat catatan pembalik pada buku keuangan. Finance dan stock ledger kini menyimpan `sourceType`/`sourceId` agar audit dan reset tidak bergantung pada pencarian teks deskripsi.
 - Hapus produk menjadi arsip; SKU dan histori tetap ada.
-- Tombol Full Reset dan endpoint reset API dinonaktifkan.
-- CSV export disesuaikan dengan model data aktual.
-- GitHub Actions CI ditambahkan untuk Prisma validate/generate, TypeScript, ESLint, dan Next.js build.
+- Reset dipisah per modul (input, piutang, penjualan, pembelian, keuangan, operasional menyeluruh) dan tetap terkunci. Ditambahkan ekspor backup logis JSON dengan checksum SHA-256; ini bukan pengganti backup fisik/PITR Supabase.
+- CSV export disesuaikan dengan model data aktual dan melindungi dari formula injection spreadsheet. Laporan penjualan/keuangan mengecualikan transaksi batal, menghitung sisa piutang dan pembayaran parsial, serta membedakan nilai persediaan saat ini dari HPP.
+- Login pemilik Supabase Auth ditambahkan melalui HttpOnly cookies, pemeriksaan email pemilik, refresh sesi, CSRF Origin check, dan logout. API dan halaman dilindungi middleware; tanpa konfigurasi pemilik aplikasi fail-closed.
+- GitHub Actions CI ditambahkan untuk Prisma validate/generate, TypeScript, ESLint modul server/API, dan Next.js build.
 
 ## Prinsip arsitektur
 - Supabase PostgreSQL adalah satu-satunya sumber data utama.
@@ -37,7 +38,7 @@ Branch: `audit/logic-security-baseline`
 
 ## Batasan dan pekerjaan yang belum selesai
 - Migration belum dijalankan ke Supabase production.
-- RLS masih nonaktif. Jangan mengaktifkannya sebelum autentikasi dan kebijakan akses disiapkan.
-- API server belum memiliki autentikasi/otorisasi pengguna. Karena itu branch ini **belum aman untuk deployment publik/production**.
-- Hasil GitHub Actions harus diperiksa sebelum merge.
-- Belum ada uji integrasi transaksi nyata; pengujian harus dilakukan di lingkungan terpisah sebelum production.
+- RLS masih nonaktif pada enam tabel lama. Autentikasi pemilik sudah ditambahkan di kode, tetapi RLS belum diterapkan. SQL remediation disediakan di `docs/AUTH-AND-SECURITY-SETUP.md`; jangan mengaktifkannya sebelum konfigurasi deployment dan uji akses selesai.
+- Login membutuhkan `KASIRQ_OWNER_EMAIL`, Supabase Auth owner account, URL/key Supabase, dan `DATABASE_URL` di environment hosting. Environment Vercel belum tersedia di workflow ini, jadi login belum dapat diuji live.
+- Hasil GitHub Actions terbaru harus lulus sebelum merge; run sebelumnya sempat menemukan satu TypeScript error pada login page yang sudah diperbaiki, dan run terbaru sedang diperiksa.
+- Belum ada uji integrasi transaksi nyata; migration belum diterapkan dan tidak ada operasi reset, DDL/DML production, atau deployment yang dilakukan. Pengujian harus dilakukan di lingkungan terpisah sebelum production.
