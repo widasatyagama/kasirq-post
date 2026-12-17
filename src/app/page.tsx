@@ -14,6 +14,7 @@ export default function DashboardPage() {
   });
   const [lowStockItems, setLowStockItems] = useState<any[]>([]);
   const [recentSales, setRecentSales] = useState<any[]>([]);
+  const [dataWarnings, setDataWarnings] = useState<string[]>([]);
 
   const loadDashboardData = async () => {
     const savedStore = localStorage.getItem("tw_store_name");
@@ -30,6 +31,7 @@ export default function DashboardPage() {
       products = result.data.products || [];
       rawSales = result.data.sales || [];
       debts = result.data.debts || [];
+      setDataWarnings(Object.values(result.errors || {}).filter((message): message is string => typeof message === "string"));
       // Cache is retained only as a convenience for other screens. It is never
       // used as a fallback for dashboard totals because it may be stale.
       localStorage.setItem("tw_products", JSON.stringify(products));
@@ -37,6 +39,7 @@ export default function DashboardPage() {
       localStorage.setItem("kasirq_piutang", JSON.stringify(debts));
     } catch (error) {
       console.error("Dashboard data unavailable:", error);
+      setDataWarnings([error instanceof Error ? error.message : "Data dashboard tidak tersedia dari database."]);
       setStats({ totalProducts: 0, totalSales: 0, totalRevenue: 0, totalProfit: 0, totalDebts: 0 });
       setLowStockItems([]);
       setRecentSales([]);
@@ -133,6 +136,15 @@ export default function DashboardPage() {
       </header>
 
       <div className="tw-content" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "20px" }}>
+        {dataWarnings.length > 0 && (
+          <div role="status" style={{ padding: "12px 16px", border: "1px solid #F59E0B", borderRadius: "8px", background: "#FFFBEB", color: "#92400E", fontSize: "0.85rem" }}>
+            <strong>Data belum lengkap dari database:</strong>
+            <ul style={{ margin: "6px 0 0", paddingLeft: "20px" }}>
+              {dataWarnings.map((warning, index) => <li key={index}>{warning}</li>)}
+            </ul>
+            Angka pada modul yang gagal dimuat tidak ditampilkan dari cache lama.
+          </div>
+        )}
         
         {/* KARTU STATISTIK UTAMA (DISELARASKAN DENGAN GAYA POS KASIR) */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
