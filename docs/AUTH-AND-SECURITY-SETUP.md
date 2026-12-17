@@ -35,7 +35,7 @@ The Supabase security advisor currently reports RLS disabled on the six legacy p
 - `tw_debts`
 - `tw_finances`
 
-The Prisma connection was verified as database role `postgres` with `rolbypassrls = true`, so server-side Prisma queries can continue when RLS is enabled. The browser-side direct Supabase table access has been removed from the app pages. However, enabling RLS is a database security change and is intentionally not applied automatically in this branch. Review and approve this SQL before applying it:
+The Prisma connection was verified as database role `postgres` with `rolbypassrls = true`, so server-side Prisma queries can continue when RLS is enabled. The browser-side direct Supabase table access has been removed from the app pages. The additive migration enables RLS on the new `tw_categories`, `tw_stock_movements`, `tw_purchases`, and `tw_purchase_items` tables without public policies; the verified Prisma role can access them server-side. However, enabling RLS is a database security change and is intentionally not applied automatically in this branch. Review and approve this SQL before applying it:
 
 ```sql
 ALTER TABLE public.tw_products ENABLE ROW LEVEL SECURITY;
