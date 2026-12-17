@@ -34,7 +34,7 @@ export default function PengaturanPage() {
   const [ppnActive, setPpnActive] = useState(true);
   const [ppnValue, setPpnValue] = useState(11);
   const [pphActive, setPphActive] = useState(false);
-  const [loadingReset, setLoadingReset] = useState(false);
+  const loadingReset = false;
 
   // State Pengaturan Toggle Fitur
   const [features, setFeatures] = useState<FeatureSettings>(DEFAULT_FEATURES);
@@ -250,7 +250,7 @@ export default function PengaturanPage() {
   };
 
   // Full reset is disabled. SKU, stock, sales and financial records must not be deleted.
-  const handleFullReset = async () => {
+  const handleFullReset = () => {
     alert("Full Reset dinonaktifkan untuk melindungi SKU, stok, dan riwayat transaksi. Gunakan proses arsip dan koreksi data yang dapat diaudit.");
   };
 
