@@ -62,6 +62,8 @@ export async function PUT(request: Request, { params }: RouteContext) {
             type: "ADJUSTMENT",
             quantity: delta,
             note: "Penyesuaian stok melalui edit produk",
+            sourceType: "STOCK_ADJUSTMENT",
+            sourceId: id,
           },
         });
       }
