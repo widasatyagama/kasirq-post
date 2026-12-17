@@ -55,7 +55,8 @@ model Customer {
 model Supplier {
   id        String   @id
   name      String
-  phone     String?  @map("contact")
+  contact   String?
+  phone     String?
   address   String?
   createdAt DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
   purchases Purchase[]
