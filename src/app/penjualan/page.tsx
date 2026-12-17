@@ -93,16 +93,18 @@ export default function PenjualanPage() {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
+    const handleStorageChange = () => void loadData();
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
-    const handleStorageChange = () => loadData();
     window.addEventListener("storage", handleStorageChange);
-
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("storage", handleStorageChange);
     };
   }, []);
 
