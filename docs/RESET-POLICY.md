@@ -21,3 +21,9 @@
 - Implementasi transaksi wajib menggunakan relasi ID, bukan pencocokan teks bebas.
 - Setelah reset, lakukan pemeriksaan integritas: SKU unik/tidak kosong, stok tidak negatif, saldo piutang, dan rekonsiliasi kas.
 - Tidak menjalankan reset atau migrasi destruktif pada database produksi selama pengaman di atas belum lulus verifikasi.
+
+
+## Backup sementara
+Endpoint `GET /api/system/backup` menghasilkan ekspor logis JSON untuk seluruh tabel operasional dan master yang dipetakan Prisma, termasuk SHA-256 pada header `X-Backup-SHA256`. Endpoint ini memerlukan sesi pemilik.
+
+Ekspor JSON membantu pemulihan data, tetapi **bukan pengganti backup fisik/PITR Supabase**: ekspor ini tidak mencakup konfigurasi proyek, pengguna Auth, secret, bucket Storage, atau seluruh objek database di luar model KasirQ. Karena itu tombol reset tetap terkunci sampai backup Supabase yang dapat dipulihkan dan prosedur restore diuji.
