@@ -10,6 +10,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (typeof body.name !== "string" || !body.name.trim()) {
       return NextResponse.json({ error: "Nama pelanggan wajib diisi." }, { status: 400 });
     }
+    const duplicate = await prisma.customer.findFirst({ where: { id: { not: id }, name: { equals: body.name.trim(), mode: "insensitive" } } });
+    if (duplicate) return NextResponse.json({ error: "Nama pelanggan sudah digunakan." }, { status: 409 });
     const customer = await prisma.customer.update({
       where: { id },
       data: {
