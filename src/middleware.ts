@@ -42,10 +42,7 @@ export async function middleware(request: NextRequest) {
   let user = accessToken ? (await supabase.auth.getUser(accessToken)).data.user : null;
 
   if (!user && refreshToken) {
-    const refreshed = await supabase.auth.setSession({
-      access_token: accessToken ?? "",
-      refresh_token: refreshToken,
-    });
+    const refreshed = await supabase.auth.refreshSession({ refresh_token: refreshToken });
     if (refreshed.data.session) {
       user = refreshed.data.user;
       sessionResponse = NextResponse.next();
