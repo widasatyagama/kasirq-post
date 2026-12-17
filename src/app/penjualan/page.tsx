@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function PenjualanPage() {
   const [sales, setSales] = useState<any[]>([]);
@@ -19,25 +18,24 @@ export default function PenjualanPage() {
 
   const loadData = async () => {
     try {
-      // 1. Ambil data penjualan dari tw_sales_history
-      const { data: salesData, error: salesError } = await supabase
-        .from("tw_sales_history")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      // 2. Ambil data piutang dari tw_debts untuk cek status pelunasan terkini
-      const { data: debtData } = await supabase.from("tw_debts").select("*");
-
-      if (!salesError && salesData) {
-        processAndSetSales(salesData, debtData || []);
-        localStorage.setItem("tw_sales_history", JSON.stringify(salesData));
-        if (debtData) {
-          localStorage.setItem("kasirq_piutang", JSON.stringify(debtData));
-        }
-      } else {
-        fallbackLoadLocal();
-      }
-    } catch (e) {
+      const [salesResponse, debtsResponse] = await Promise.all([
+        fetch("/api/sales", { cache: "no-store" }),
+        fetch("/api/debts", { cache: "no-store" }),
+      ]);
+      const salesResult = await salesResponse.json();
+      const debtsResult = await debtsResponse.json();
+      if (!salesResponse.ok || !salesResult.success || !debtsResponse.ok || !debtsResult.success) throw new Error("Gagal memuat penjualan.");
+      const salesData = (salesResult.data || []).map((s: any) => ({
+        ...s,
+        total: Number(s.total ?? s.totalAmount ?? 0),
+        customer_name: s.customerName,
+        payment_method: s.paymentMethod,
+      }));
+      const debtData = debtsResult.data || [];
+      processAndSetSales(salesData, debtData);
+      localStorage.setItem("tw_sales_history", JSON.stringify(salesData));
+      localStorage.setItem("kasirq_piutang", JSON.stringify(debtData));
+    } catch {
       fallbackLoadLocal();
     }
 
@@ -105,27 +103,6 @@ export default function PenjualanPage() {
     const handleStorageChange = () => loadData();
     window.addEventListener("storage", handleStorageChange);
 
-    // Supabase Realtime Subscription untuk riwayat penjualan & piutang
-    const channelSales = supabase
-      .channel("public:tw_sales_history_penjualan_v2")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_sales_history" }, () => {
-        loadData();
-      })
-      .subscribe();
-
-    const channelDebts = supabase
-      .channel("public:tw_debts_penjualan_sync")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_debts" }, () => {
-        loadData();
-      })
-      .subscribe();
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("storage", handleStorageChange);
-      supabase.removeChannel(channelSales);
-      supabase.removeChannel(channelDebts);
     };
   }, []);
 
