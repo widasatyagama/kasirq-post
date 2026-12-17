@@ -20,11 +20,12 @@ export async function POST(request: Request) {
     if (!Number.isFinite(amount) || amount <= 0 || !type) {
       return NextResponse.json({ success: false, error: "Jenis dan nominal transaksi keuangan tidak valid." }, { status: 400 });
     }
+    const id = `FIN-${crypto.randomUUID()}`;
     const record = await prisma.finance.create({
       data: {
-        id: `FIN-${crypto.randomUUID()}`,
+        id,
         sourceType: "MANUAL",
-        sourceId: null,
+        sourceId: id,
         date: typeof body.date === "string" ? body.date : new Date().toISOString(),
         type,
         category: typeof body.category === "string" ? body.category : "Lainnya",
