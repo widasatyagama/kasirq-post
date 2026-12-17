@@ -34,13 +34,19 @@ export async function POST(request: Request) {
     const invoiceNumber = typeof body.invoiceNumber === "string" && body.invoiceNumber.trim()
       ? body.invoiceNumber.trim()
       : `PO-${Date.now()}`;
-    const subtotal = Number(items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0).toFixed(2));
-    const total = Number.isFinite(Number(body.total)) && Number(body.total) >= 0 ? Number(body.total) : subtotal;
-    if (total < 0) return NextResponse.json({ success: false, error: "Total pembelian tidak valid." }, { status: 400 });
-
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.purchase.findUnique({ where: { invoiceNumber } });
       if (existing) throw new Error("DUPLICATE_INVOICE");
+      const resolvedItems = [];
+      for (const item of items) {
+        const product = await tx.product.findUnique({ where: { id: item.productId } });
+        if (!product) throw new Error("PRODUCT_NOT_FOUND");
+        const unitCost = item.unitCost > 0 ? item.unitCost : Number(product.buyPrice ?? 0);
+        resolvedItems.push({ ...item, unitCost });
+      }
+      const subtotal = Number(resolvedItems.reduce((sum, item) => sum + item.quantity * item.unitCost, 0).toFixed(2));
+      const total = body.total === undefined ? subtotal : Number(body.total);
+      if (!Number.isFinite(total) || total < 0) throw new Error("INVALID_TOTAL");
       const purchase = await tx.purchase.create({
         data: {
           id: `PUR-${crypto.randomUUID()}`,
@@ -51,17 +57,15 @@ export async function POST(request: Request) {
           status: "RECEIVED",
         },
       });
-      for (const item of items) {
-        const product = await tx.product.findUnique({ where: { id: item.productId } });
-        if (!product) throw new Error("PRODUCT_NOT_FOUND");
+      for (const item of resolvedItems) {
         await tx.purchaseItem.create({
           data: {
             id: crypto.randomUUID(),
             purchaseId: purchase.id,
             productId: item.productId,
             quantity: item.quantity,
-            unitCost: item.unitCost || Number(product.buyPrice ?? 0),
-            subtotal: item.quantity * (item.unitCost || Number(product.buyPrice ?? 0)),
+            unitCost: item.unitCost,
+            subtotal: item.quantity * item.unitCost,
           },
         });
         await tx.product.update({
@@ -92,6 +96,7 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.message === "INVALID_ITEM") return NextResponse.json({ success: false, error: "SKU, jumlah, atau harga modal tidak valid." }, { status: 400 });
     if (error instanceof Error && error.message === "DUPLICATE_INVOICE") return NextResponse.json({ success: false, error: "Nomor invoice pembelian sudah digunakan." }, { status: 409 });
     if (error instanceof Error && error.message === "PRODUCT_NOT_FOUND") return NextResponse.json({ success: false, error: "Produk tidak ditemukan. Stok tidak berubah." }, { status: 404 });
+    if (error instanceof Error && error.message === "INVALID_TOTAL") return NextResponse.json({ success: false, error: "Total pembelian tidak valid." }, { status: 400 });
     console.error("POST purchases failed", error);
     return NextResponse.json({ success: false, error: "Pembelian gagal. Perubahan stok dan riwayat telah dibatalkan." }, { status: 500 });
   }
