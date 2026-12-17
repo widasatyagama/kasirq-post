@@ -1,113 +1,49 @@
-
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-type RouteContext = {
-  params: Promise<{ id: string }>;
-};
+type RouteContext = { params: Promise<{ id: string }> };
 
-export async function PATCH(
-  request: Request,
-  { params }: RouteContext
-) {
+export async function PATCH(request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
     const body = await request.json();
-
-    if (
-      typeof body.name !== "string" ||
-      body.name.trim().length === 0
-    ) {
-      return NextResponse.json(
-        { error: "Nama pelanggan wajib diisi." },
-        { status: 400 }
-      );
+    if (typeof body.name !== "string" || !body.name.trim()) {
+      return NextResponse.json({ error: "Nama pelanggan wajib diisi." }, { status: 400 });
     }
-
-    if (
-      (body.phone != null && typeof body.phone !== "string") ||
-      (body.address != null && typeof body.address !== "string")
-    ) {
-      return NextResponse.json(
-        { error: "Nomor telepon atau alamat tidak valid." },
-        { status: 400 }
-      );
-    }
-
     const customer = await prisma.customer.update({
       where: { id },
       data: {
         name: body.name.trim(),
-        phone: body.phone?.trim() || null,
-        address: body.address?.trim() || null,
+        phone: typeof body.phone === "string" ? body.phone.trim() || null : undefined,
+        address: typeof body.address === "string" ? body.address.trim() || null : undefined,
       },
     });
-
-    return NextResponse.json({ customer });
+    return NextResponse.json({ success: true, data: customer });
   } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "P2025"
-    ) {
-      return NextResponse.json(
-        { error: "Pelanggan tidak ditemukan." },
-        { status: 404 }
-      );
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2025") {
+      return NextResponse.json({ error: "Pelanggan tidak ditemukan." }, { status: 404 });
     }
-
-    console.error("Gagal memperbarui pelanggan:", error);
-
-    return NextResponse.json(
-      { error: "Gagal memperbarui pelanggan." },
-      { status: 500 }
-    );
+    console.error("PATCH customer failed", error);
+    return NextResponse.json({ error: "Gagal memperbarui pelanggan." }, { status: 500 });
   }
 }
 
-export async function DELETE(
-  _request: Request,
-  { params }: RouteContext
-) {
+export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
-
-    const customer = await prisma.customer.findUnique({
-      where: { id },
-      include: {
-        _count: { select: { sales: true } },
-      },
-    });
-
-    if (!customer) {
-      return NextResponse.json(
-        { error: "Pelanggan tidak ditemukan." },
-        { status: 404 }
-      );
+    const customer = await prisma.customer.findUnique({ where: { id } });
+    if (!customer) return NextResponse.json({ error: "Pelanggan tidak ditemukan." }, { status: 404 });
+    const [salesCount, debtCount] = await Promise.all([
+      prisma.sale.count({ where: { customerName: customer.name } }),
+      prisma.debt.count({ where: { customerName: customer.name } }),
+    ]);
+    if (salesCount > 0 || debtCount > 0) {
+      return NextResponse.json({ error: "Pelanggan memiliki riwayat transaksi/piutang. Data tidak dihapus agar histori tetap utuh." }, { status: 409 });
     }
-
-    if (customer._count.sales > 0) {
-      return NextResponse.json(
-        {
-          error:
-            "Pelanggan sudah memiliki transaksi. Data tidak dapat dihapus.",
-        },
-        { status: 409 }
-      );
-    }
-
     await prisma.customer.delete({ where: { id } });
-
-    return NextResponse.json({
-      message: "Pelanggan berhasil dihapus.",
-    });
+    return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Gagal menghapus pelanggan:", error);
-
-    return NextResponse.json(
-      { error: "Gagal menghapus pelanggan." },
-      { status: 500 }
-    );
+    console.error("DELETE customer failed", error);
+    return NextResponse.json({ error: "Gagal menghapus pelanggan." }, { status: 500 });
   }
 }
