@@ -24,20 +24,18 @@ export default function PelangganPage() {
   };
 
   useEffect(() => {
-    loadCustomers();
-
+    void loadCustomers();
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
+    const handleStorageChange = () => void loadCustomers();
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
-    // Sinkronisasi otomatis jika ada perubahan dari localStorage (misal dari Kasir POS)
-    const handleStorageChange = () => {
-      loadCustomers();
-    };
     window.addEventListener("storage", handleStorageChange);
-
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("storage", handleStorageChange);
     };
   }, []);
 
