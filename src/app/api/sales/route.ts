@@ -128,6 +128,8 @@ export async function POST(request: Request) {
             type: "OUT",
             quantity: -item.qty,
             note: `Penjualan ${invoiceNo}`,
+            sourceType: "SALE",
+            sourceId: invoiceNo,
           },
         });
       }
@@ -180,6 +182,8 @@ export async function POST(request: Request) {
             category: "Penjualan",
             amount: isDebt ? paid : total,
             description: `Pembayaran ${invoiceNo} - ${customerName}`,
+            sourceType: "SALE",
+            sourceId: invoiceNo,
           },
         });
       }
