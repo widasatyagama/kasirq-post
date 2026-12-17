@@ -13,7 +13,7 @@ export interface FeatureSettings {
   keuangan: boolean;
 }
 
-export const DEFAULT_FEATURES: FeatureSettings = {
+const DEFAULT_FEATURES: FeatureSettings = {
   barang: true,
   kodeBarang: true,
   pelanggan: true,
