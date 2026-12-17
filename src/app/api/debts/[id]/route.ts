@@ -41,6 +41,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
           type: "Masuk",
           category: "Pelunasan Piutang / Bon",
           description: `Pelunasan bon dari ${debt.customerName ?? "Pelanggan"} (Trx: ${debt.trxId ?? id})`,
+          sourceType: "DEBT_PAYMENT",
+          sourceId: debt.id,
           amount: payment,
         },
       });
