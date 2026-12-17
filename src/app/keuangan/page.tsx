@@ -11,23 +11,25 @@ export default function KeuanganPage() {
 
   const loadFinancialData = async () => {
     try {
-      const [dashboardResponse, financeResponse] = await Promise.all([
+      const [dashboardResponse, financeResponse, productsResponse] = await Promise.all([
         fetch("/api/dashboard", { cache: "no-store" }),
         fetch("/api/finance", { cache: "no-store" }),
+        fetch("/api/products?includeArchived=true", { cache: "no-store" }),
       ]);
       const dashboard = await dashboardResponse.json();
       const finance = await financeResponse.json();
-      if (!dashboardResponse.ok || !dashboard.success || !financeResponse.ok || !finance.success) {
+      const products = await productsResponse.json();
+      if (!dashboardResponse.ok || !dashboard.success || !financeResponse.ok || !finance.success || !productsResponse.ok || !products.success) {
         throw new Error("Gagal memuat data keuangan.");
       }
       const data = dashboard.data;
       setSalesHistory(data.sales || []);
       setDebtsHistory(data.debts || []);
-      setProductsList(data.products || []);
+      setProductsList(products.data || []);
       setFinancesHistory(finance.data || []);
       localStorage.setItem("tw_sales_history", JSON.stringify(data.sales || []));
       localStorage.setItem("kasirq_piutang", JSON.stringify(data.debts || []));
-      localStorage.setItem("tw_products", JSON.stringify(data.products || []));
+      localStorage.setItem("tw_products", JSON.stringify(products.data || []));
       localStorage.setItem("tw_purchase_history", JSON.stringify(finance.data || []));
     } catch {
       setSalesHistory(JSON.parse(localStorage.getItem("tw_sales_history") || "[]"));
