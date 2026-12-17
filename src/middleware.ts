@@ -23,6 +23,13 @@ export async function middleware(request: NextRequest) {
     );
   }
 
+  // Single-owner audit Preview: skip the in-app login only for explicitly
+  // configured Preview deployments. Production authentication remains intact.
+  const previewNoLogin =
+    process.env.VERCEL_ENV === "preview" &&
+    process.env.KASIRQ_PREVIEW_NO_LOGIN === "true";
+  if (previewNoLogin) return NextResponse.next();
+
   const ownerEmail = process.env.KASIRQ_OWNER_EMAIL?.trim().toLowerCase();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
