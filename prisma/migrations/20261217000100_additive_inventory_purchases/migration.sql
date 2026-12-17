@@ -2,6 +2,8 @@
 -- Existing tw_products/tw_sales_history/tw_customers/tw_suppliers/tw_debts/tw_finances
 -- are NOT dropped, renamed, truncated, or rewritten. Existing SKU values remain intact.
 
+ALTER TABLE public.tw_suppliers ADD COLUMN IF NOT EXISTS phone text;
+
 CREATE TABLE IF NOT EXISTS public.tw_categories (
   id text PRIMARY KEY,
   name text NOT NULL UNIQUE,
