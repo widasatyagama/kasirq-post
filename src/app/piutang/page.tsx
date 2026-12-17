@@ -211,9 +211,10 @@ export default function PiutangPage() {
                   debts.map((item, idx) => {
                     const dateVal = item.date || item.created_at;
                     const { dueDate, diffDays } = getDueDateStatus(dateVal);
+                    const isCancelled = item.status === "Dibatalkan";
                     const isPaidOff = item.status === "Terbayar" || item.status === "Lunas";
-                    const isOverdue = diffDays < 0 && !isPaidOff;
-                    const isDueSoon = diffDays >= 0 && diffDays <= 2 && !isPaidOff;
+                    const isOverdue = diffDays < 0 && !isPaidOff && !isCancelled;
+                    const isDueSoon = diffDays >= 0 && diffDays <= 2 && !isPaidOff && !isCancelled;
                     
                     const tId = item.trxid || item.trxId || item.id;
                     const cName = item.customername || item.customerName || "Pelanggan";
@@ -240,12 +241,12 @@ export default function PiutangPage() {
                           )}
                         </td>
                         <td style={{ padding: "10px" }}>
-                          <span style={{ padding: "3px 8px", background: isPaidOff ? "#D1FAE5" : "#FEE2E2", color: isPaidOff ? "#065F46" : "#991B1B", borderRadius: "6px", fontSize: "0.75rem", fontWeight: "600" }}>
-                            {isPaidOff ? "Terbayar" : "Belum Lunas"}
+                          <span style={{ padding: "3px 8px", background: isCancelled ? "#F1F5F9" : isPaidOff ? "#D1FAE5" : "#FEE2E2", color: isCancelled ? "#475569" : isPaidOff ? "#065F46" : "#991B1B", borderRadius: "6px", fontSize: "0.75rem", fontWeight: "600" }}>
+                            {isCancelled ? "Dibatalkan" : isPaidOff ? "Terbayar" : "Belum Lunas"}
                           </span>
                         </td>
                         <td style={{ padding: "10px", textAlign: "center" }}>
-                          {!isPaidOff && (
+                          {!isPaidOff && !isCancelled && (
                             <button
                               type="button"
                               onClick={() => setPayModalData(item)}
