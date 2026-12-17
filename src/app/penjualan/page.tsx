@@ -121,6 +121,8 @@ export default function PenjualanPage() {
 
   // Fungsi Share Struk ke WhatsApp
   const handleShareWhatsApp = (sale: any) => {
+    const isCancelled = sale.paymentMethod === "dibatalkan";
+    if (isCancelled) { alert("Transaksi yang sudah dibatalkan tidak dapat dibagikan sebagai nota aktif."); return; }
     const isBon = sale.paymentMethod === "bon";
     const isTerbayar = sale.paymentMethod === "terbayar";
     let text = `*STRUK PENJUALAN - ${storeInfo.name.toUpperCase()}*\n`;
@@ -351,10 +353,10 @@ export default function PenjualanPage() {
                   borderRadius: "6px", 
                   fontSize: "0.75rem", 
                   fontWeight: "600", 
-                  background: selectedSale.paymentMethod === "bon" ? "#FEE2E2" : "#D1FAE5", 
-                  color: selectedSale.paymentMethod === "bon" ? "#991B1B" : "#065F46" 
+                  background: selectedSale.paymentMethod === "dibatalkan" ? "#F1F5F9" : selectedSale.paymentMethod === "bon" ? "#FEE2E2" : "#D1FAE5", 
+                  color: selectedSale.paymentMethod === "dibatalkan" ? "#475569" : selectedSale.paymentMethod === "bon" ? "#991B1B" : "#065F46" 
                 }}>
-                  {selectedSale.paymentMethod === "bon" ? "STATUS: BON / PIUTANG" : "STATUS: LUNAS / TERBAYAR"}
+                  {selectedSale.paymentMethod === "dibatalkan" ? "STATUS: DIBATALKAN" : selectedSale.paymentMethod === "bon" ? "STATUS: BON / PIUTANG" : "STATUS: LUNAS / TERBAYAR"}
                 </span>
               </div>
               {selectedSale.customerName && (
