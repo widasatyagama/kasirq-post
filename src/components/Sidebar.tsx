@@ -2,13 +2,23 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 export default function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [customLogo, setCustomLogo] = useState<string | null>(null);
   const [storeName, setStoreName] = useState("KASIRQ STORE");
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.replace("/login");
+      router.refresh();
+    }
+  };
 
   const [features, setFeatures] = useState({
     barang: true,
@@ -368,6 +378,9 @@ export default function Sidebar() {
             {!isCollapsed && <span>Pengaturan</span>}
           </Link>
         </div>
+        <button type="button" onClick={handleLogout} title={isCollapsed ? "Keluar" : ""} style={{ marginTop: "auto", width: "100%", padding: "9px 10px", border: "1px solid rgba(248,113,113,.35)", borderRadius: 8, background: "rgba(127,29,29,.16)", color: "#FCA5A5", textAlign: isCollapsed ? "center" : "left", cursor: "pointer" }}>
+          {isCollapsed ? "↪" : "↪ Keluar"}
+        </button>
 
       </nav>
     </aside>
