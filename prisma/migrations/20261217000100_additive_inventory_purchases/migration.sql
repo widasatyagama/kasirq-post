@@ -68,3 +68,10 @@ CREATE INDEX IF NOT EXISTS tw_purchase_items_product_idx ON public.tw_purchase_i
 ALTER TABLE public.tw_finances ADD COLUMN IF NOT EXISTS source_type text;
 ALTER TABLE public.tw_finances ADD COLUMN IF NOT EXISTS source_id text;
 CREATE INDEX IF NOT EXISTS tw_finances_source_idx ON public.tw_finances (source_type, source_id);
+
+-- New tables are private to the server-side Prisma connection by default.
+-- The verified Prisma role has BYPASSRLS; no browser-facing policies are created.
+ALTER TABLE public.tw_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tw_stock_movements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tw_purchases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tw_purchase_items ENABLE ROW LEVEL SECURITY;
