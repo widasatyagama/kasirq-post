@@ -24,6 +24,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "tw_sales_history" WHERE "id" = ${id} FOR UPDATE`;
       const sale = await tx.sale.findUnique({ where: { id } });
       if (!sale) throw new Error("NOT_FOUND");
       if (sale.status === "CANCELLED") throw new Error("ALREADY_CANCELLED");
@@ -47,10 +48,12 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         });
       }
 
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "tw_debts" WHERE "trxid" = ${sale.id} FOR UPDATE`;
       const debt = await tx.debt.findFirst({ where: { trxId: sale.id } });
+      const isLegacyDebtSale = sale.paymentMethod === "Piutang" || sale.status === "Bon";
       const paidToReverse = debt
         ? Number(debt.paidAmount ?? 0)
-        : Number(sale.total ?? 0);
+        : isLegacyDebtSale ? Number(sale.pay ?? 0) : Number(sale.total ?? 0);
       if (debt) {
         await tx.debt.update({
           where: { id: debt.id },
