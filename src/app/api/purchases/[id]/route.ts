@@ -99,6 +99,17 @@ export async function PATCH(
         });
       }
 
+      await tx.finance.create({
+        data: {
+          id: `REV-${crypto.randomUUID()}`,
+          date: new Date().toISOString(),
+          type: "Masuk",
+          category: "Pembatalan Pembelian",
+          amount: Number(existing.total),
+          description: `Pembalikan biaya pembelian ${existing.invoiceNumber}`,
+        },
+      });
+
       return tx.purchase.update({
         where: { id },
         data: { status: CANCELLED_STATUS },
