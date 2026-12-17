@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { supabase } from "@/lib/supabase";
 
 const asNumber = (value: unknown, fallback = 0) => {
   if (value === undefined || value === null || value === "") return fallback;
@@ -7,19 +8,23 @@ const asNumber = (value: unknown, fallback = 0) => {
   return Number.isFinite(number) ? number : NaN;
 };
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
-    const includeArchived = new URL(request.url).searchParams.get("includeArchived") === "true";
-    const products = await prisma.product.findMany({
-      where: includeArchived ? undefined : { isActive: { not: false } },
-      orderBy: { updatedAt: "desc" },
-    });
+    // Read the existing owner's catalog directly from the verified kasirq-db project.
+    // Preview is explicitly read-only; all mutation requests are blocked by middleware.
+    const { data: products, error } = await supabase
+      .from("tw_products")
+      .select("*")
+      .order("updated_at", { ascending: false });
+
+    if (error) throw error;
+
     return NextResponse.json({
       success: true,
-      data: products.map((product) => ({
-        id: product.id,
-        skuCode: product.id,
-        sku: product.id,
+      data: (products ?? []).map((product) => ({
+        id: product.skuCode,
+        skuCode: product.skuCode,
+        sku: product.skuCode,
         name: product.name,
         category: product.category ?? "Umum",
         buyPrice: Number(product.buyPrice ?? 0),
@@ -31,12 +36,15 @@ export async function GET(request: Request) {
         unit: product.unit ?? "kg",
         isActive: product.isActive !== false,
         status: product.status ?? "active",
-        updated_at: product.updatedAt,
+        updated_at: product.updated_at,
       })),
     });
   } catch (error) {
     console.error("GET /api/products failed", error);
-    return NextResponse.json({ success: false, error: "Gagal mengambil data produk." }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: "Gagal mengambil data produk dari database kasir." },
+      { status: 500 }
+    );
   }
 }
 
