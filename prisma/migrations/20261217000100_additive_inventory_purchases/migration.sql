@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS public.tw_stock_movements (
   note text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE public.tw_stock_movements ADD COLUMN IF NOT EXISTS source_type text;
+ALTER TABLE public.tw_stock_movements ADD COLUMN IF NOT EXISTS source_id text;
 CREATE INDEX IF NOT EXISTS tw_stock_movements_product_created_idx
   ON public.tw_stock_movements (product_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS tw_stock_movements_source_idx
@@ -66,5 +68,3 @@ CREATE INDEX IF NOT EXISTS tw_purchase_items_product_idx ON public.tw_purchase_i
 ALTER TABLE public.tw_finances ADD COLUMN IF NOT EXISTS source_type text;
 ALTER TABLE public.tw_finances ADD COLUMN IF NOT EXISTS source_id text;
 CREATE INDEX IF NOT EXISTS tw_finances_source_idx ON public.tw_finances (source_type, source_id);
-ALTER TABLE public.tw_stock_movements ADD COLUMN IF NOT EXISTS source_type text;
-ALTER TABLE public.tw_stock_movements ADD COLUMN IF NOT EXISTS source_id text;
