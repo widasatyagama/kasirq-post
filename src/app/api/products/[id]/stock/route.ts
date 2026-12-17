@@ -31,6 +31,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ skuCode: string }>>`SELECT "skuCode" FROM "tw_products" WHERE "skuCode" = ${id} FOR UPDATE`;
       const product = await tx.product.findUnique({ where: { id } });
       if (!product) throw new Error("NOT_FOUND");
       const current = Number(product.stock ?? 0);
