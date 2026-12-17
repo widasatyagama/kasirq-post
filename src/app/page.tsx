@@ -39,11 +39,12 @@ export default function DashboardPage() {
 
     const sales = rawSales.map((s: any) => {
       const statusText = String(s.status || "").toLowerCase();
+      const isCancelled = statusText === "cancelled" || statusText === "dibatalkan";
       const isBon = statusText.includes("bon") || statusText.includes("piutang") || statusText.includes("unpaid");
       const isTransfer = statusText.includes("transfer");
-      const matchingDebt = debts.find((d: any) => d.trxid === s.id || d.trxId === s.id || d.id === s.id);
+      const matchingDebt = debts.find((d: any) => d.trxid === s.id || d.trxId === s.id);
       const isDebtPaidOff = matchingDebt && (matchingDebt.status === "Terbayar" || matchingDebt.status === "Lunas" || Number(matchingDebt.remainingamount ?? matchingDebt.remainingAmount ?? 0) <= 0);
-      const resolvedMethod = isBon ? (isDebtPaidOff ? "Terbayar" : "Bon") : isTransfer ? "Transfer" : "Tunai";
+      const resolvedMethod = isCancelled ? "Dibatalkan" : isBon ? (isDebtPaidOff ? "Terbayar" : "Bon") : isTransfer ? "Transfer" : "Tunai";
       return { ...s, paymentMethod: resolvedMethod };
     });
 
