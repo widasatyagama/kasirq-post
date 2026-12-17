@@ -16,6 +16,8 @@ export async function POST(request: Request) {
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name) return NextResponse.json({ success: false, error: "Nama supplier wajib diisi." }, { status: 400 });
+    const existing = await prisma.supplier.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
+    if (existing) return NextResponse.json({ success: true, data: existing, existing: true });
     const supplier = await prisma.supplier.create({
       data: {
         id: `SUP-${crypto.randomUUID()}`,
