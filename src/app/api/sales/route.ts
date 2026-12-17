@@ -43,6 +43,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (process.env.KASIRQ_PREVIEW_READ_ONLY === "true") {
+    return NextResponse.json(
+      { success: false, error: "Preview sedang dalam mode hanya-baca. Transaksi tidak disimpan." },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = await request.json();
     const items = body.items as CartItem[];
