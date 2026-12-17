@@ -87,6 +87,8 @@ export async function POST(request: Request) {
             type: "IN",
             quantity: item.quantity,
             note: `Pembelian ${invoiceNumber}`,
+            sourceType: "PURCHASE",
+            sourceId: purchase.id,
           },
         });
       }
@@ -98,6 +100,8 @@ export async function POST(request: Request) {
           category: "Pembelian",
           amount: total,
           description: `Pembelian ${invoiceNumber}`,
+          sourceType: "PURCHASE",
+          sourceId: purchase.id,
         },
       });
       return tx.purchase.findUnique({
