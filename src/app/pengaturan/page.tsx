@@ -522,37 +522,30 @@ export default function PengaturanPage() {
             </button>
           </div>
 
-          <div className="tw-card" style={{ border: "1px solid #FCA5A5", background: "#FEF2F2", borderRadius: "12px", padding: "18px", boxShadow: "0 4px 12px rgba(220, 38, 38, 0.05)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
-              <span>⚠️</span>
-              <h3 className="tw-card-title" style={{ fontSize: "1rem", color: "#991B1B", fontWeight: "600", margin: 0 }}>Full Reset (Mulai dari 0)</h3>
-            </div>
-            <p style={{ fontSize: "0.8rem", color: "#7F1D1D", fontWeight: "500", marginBottom: "16px" }}>
-              Hapus seluruh pengelolaan dan penyimpanan, 
-              *Dianjurkan untuk melakukan Backup Database
+          <div className="tw-card" style={{ border: "1px solid #CBD5E1", background: "#FFFFFF", borderRadius: "12px", padding: "18px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
+            <h3 className="tw-card-title" style={{ fontSize: "1rem", color: "#0F172A", fontWeight: "600", margin: "0 0 6px" }}>Reset Data per Modul</h3>
+            <p style={{ fontSize: "0.8rem", color: "#64748B", fontWeight: "500", marginBottom: "14px" }}>
+              Setiap reset memiliki ruang lingkup sendiri. Master SKU dan data produk tidak ikut dihapus oleh reset operasional.
             </p>
-            <button
-              onClick={handleFullReset}
-              disabled={true}
-              style={{
-                width: "100%",
-                background: "#DC2626",
-                color: "#ffffff",
-                padding: "12px",
-                borderRadius: "8px",
-                border: "none",
-                fontWeight: "600",
-                fontSize: "0.85rem",
-                cursor: loadingReset ? "wait" : "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-                boxShadow: "0 4px 12px rgba(220, 38, 38, 0.2)",
-              }}
-            >
-              <span>🔄</span> "Reset Semua Data (Dinonaktifkan)"
-            </button>
+            {[
+              ["Reset Data Input", "Mengosongkan catatan operasional yang dipilih; master SKU, kategori, dan identitas produk dipertahankan."],
+              ["Reset Piutang", "Khusus saldo, catatan piutang, dan pembayaran terkait; tidak menghapus transaksi penjualan."],
+              ["Reset Penjualan", "Khusus riwayat penjualan beserta koreksi stok, piutang, dan arus kas yang terkait."],
+              ["Reset Pembelian", "Khusus riwayat pembelian dan mutasi stok/keuangan yang terkait."],
+              ["Reset Keuangan", "Khusus catatan keuangan; tidak mengubah SKU, pelanggan, supplier, atau stok."],
+              ["Reset Operasional Menyeluruh", "Tingkat tertinggi untuk memulai ulang data operasional. Master SKU tetap dilindungi; wajib backup dan audit dampak."],
+            ].map(([title, description]) => (
+              <div key={title} style={{ padding: "12px 0", borderTop: "1px solid #E2E8F0" }}>
+                <div style={{ color: "#0F172A", fontWeight: 600, fontSize: "0.85rem" }}>{title}</div>
+                <p style={{ color: "#64748B", fontSize: "0.75rem", margin: "4px 0 8px" }}>{description}</p>
+                <button type="button" disabled style={{ width: "100%", padding: "9px", borderRadius: "8px", border: "1px solid #CBD5E1", background: "#F1F5F9", color: "#64748B", fontWeight: 600, cursor: "not-allowed" }}>
+                  Menunggu pengamanan akses pemilik
+                </button>
+              </div>
+            ))}
+            <p style={{ color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: "8px", padding: "10px", fontSize: "0.75rem", marginTop: "12px" }}>
+              Reset belum dapat dijalankan sebelum login khusus pemilik, backup terverifikasi, dan hubungan transaksi antar-modul siap diaudit. Ini mencegah reset satu modul merusak saldo modul lain.
+            </p>
           </div>
 
         </div>
