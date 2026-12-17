@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-const csv = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+const csv = (value: unknown) => {
+  const raw = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `\u0027${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
 
 export async function GET(request: Request) {
   try {
