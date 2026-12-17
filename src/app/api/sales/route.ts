@@ -174,7 +174,7 @@ export async function POST(request: Request) {
             date,
             type: "Pemasukan",
             category: "Penjualan",
-            amount: paid,
+            amount: isDebt ? paid : total,
             description: `Pembayaran ${invoiceNo} - ${customerName}`,
           },
         });
