@@ -37,6 +37,11 @@ export async function PATCH(
       );
     }
 
+    if (typeof body.name === "string" && body.name.trim()) {
+      const duplicate = await prisma.supplier.findFirst({ where: { id: { not: id }, name: { equals: body.name.trim(), mode: "insensitive" } } });
+      if (duplicate) return NextResponse.json({ error: "Nama supplier sudah digunakan." }, { status: 409 });
+    }
+
     const supplier = await prisma.supplier.update({
       where: { id },
       data: {
@@ -52,6 +57,7 @@ export async function PATCH(
 
     return NextResponse.json({ supplier });
   } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2025") return NextResponse.json({ error: "Supplier tidak ditemukan." }, { status: 404 });
     console.error("Gagal memperbarui supplier:", error);
 
     return NextResponse.json(
