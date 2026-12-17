@@ -37,20 +37,20 @@ export default function KodeBarangPage() {
   };
 
   useEffect(() => {
-    loadProducts();
+    void loadProducts();
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
+    const handleStorageChange = () => void loadProducts();
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
-    const handleStorageChange = () => loadProducts();
     window.addEventListener("storage", handleStorageChange);
-
-    if (skuInputRef.current) {
-      skuInputRef.current.focus();
-    }
-
+    skuInputRef.current?.focus();
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("storage", handleStorageChange);
+      if (scannerRef.current) scannerRef.current.clear().catch(() => {});
     };
   }, []);
 
