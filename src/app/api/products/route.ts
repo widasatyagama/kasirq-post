@@ -82,6 +82,8 @@ export async function POST(request: Request) {
             type: "IN",
             quantity: stock,
             note: "Stok awal saat produk didaftarkan",
+            sourceType: "PRODUCT_INITIAL_STOCK",
+            sourceId: sku,
           },
         });
       }
