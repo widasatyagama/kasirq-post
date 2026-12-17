@@ -34,8 +34,8 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
     const customer = await prisma.customer.findUnique({ where: { id } });
     if (!customer) return NextResponse.json({ error: "Pelanggan tidak ditemukan." }, { status: 404 });
     const [salesCount, debtCount] = await Promise.all([
-      prisma.sale.count({ where: { customerName: customer.name } }),
-      prisma.debt.count({ where: { customerName: customer.name } }),
+      prisma.sale.count({ where: { customerName: { equals: customer.name, mode: "insensitive" } } }),
+      prisma.debt.count({ where: { customerName: { equals: customer.name, mode: "insensitive" } } }),
     ]);
     if (salesCount > 0 || debtCount > 0) {
       return NextResponse.json({ error: "Pelanggan memiliki riwayat transaksi/piutang. Data tidak dihapus agar histori tetap utuh." }, { status: 409 });
