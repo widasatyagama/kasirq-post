@@ -23,6 +23,8 @@ export async function POST(request: Request) {
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name) return NextResponse.json({ success: false, error: "Nama kategori wajib diisi." }, { status: 400 });
+    const existing = await prisma.category.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
+    if (existing) return NextResponse.json({ success: true, data: existing, existing: true });
     const category = await prisma.category.create({ data: { id: crypto.randomUUID(), name } });
     return NextResponse.json({ success: true, data: category }, { status: 201 });
   } catch (error) {
