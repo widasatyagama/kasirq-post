@@ -13,12 +13,12 @@ CREATE TABLE IF NOT EXISTS public.tw_categories (
 
 -- Seed category lookup values from existing product rows; never alter product rows.
 INSERT INTO public.tw_categories (id, name)
-SELECT 'CAT-' || md5(lower(trim(category))), trim(category)
+SELECT 'CAT-' || md5(trim(category)), trim(category)
 FROM (
-  SELECT DISTINCT ON (lower(trim(category))) category
+  SELECT DISTINCT ON (trim(category)) category
   FROM public.tw_products
   WHERE category IS NOT NULL AND trim(category) <> ''
-  ORDER BY lower(trim(category)), trim(category)
+  ORDER BY trim(category)
 ) AS existing_categories
 ON CONFLICT (name) DO NOTHING;
 
