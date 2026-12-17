@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
-import { supabase } from "@/lib/supabase";
 
 export interface FeatureSettings {
   barang: boolean;
@@ -250,78 +249,9 @@ export default function PengaturanPage() {
     }
   };
 
-  // FULL RESET: MENGHAPUS STOK, SKU, DATABASE CLOUD SUPABASE DAN LOCAL STORAGE KESELURUHAN
+  // Full reset is disabled. SKU, stock, sales and financial records must not be deleted.
   const handleFullReset = async () => {
-    const confirmReset = confirm(
-      "PERINGATAN DENGAN AKSES PENUH:\n\nSeluruh data stok barang, master SKU, riwayat penjualan, omset, piutang, hutang, dan keuangan di SUPABASE CLOUD DATABASE & LOCAL STORAGE akan DIHAPUS TOTAL dari nol.\n\nApakah Anda yakin ingin melakukan Full Reset?"
-    );
-    if (!confirmReset) return;
-
-    setLoadingReset(true);
-
-    try {
-      // 1. HAPUS & BERSIHKAN DATA DI CLOUD DATABASE SUPABASE (Termasuk Produk & Stok)
-      await supabase.from("tw_sales_history").delete().neq("id", "0");
-      await supabase.from("tw_products").delete().neq("skuCode", "0");
-      
-      // Bersihkan tabel master SKU jika ada di Supabase
-      try {
-        await supabase.from("tw_master_sku").delete().neq("skuCode", "0");
-        await supabase.from("tw_customers").delete().neq("id", "0");
-        await supabase.from("tw_suppliers").delete().neq("id", "0");
-        await supabase.from("tw_debts").delete().neq("id", "0");
-        await supabase.from("tw_finances").delete().neq("id", "0");
-      } catch (errDb) {
-        // Abaikan jika tabel pendukung belum ada
-      }
-
-      // 2. HAPUS SELURUH KEY LOCAL STORAGE TERKAIT STOK & PRODUK
-      const keysToRemove = [
-        "tw_master_sku",
-        "tw_products",
-        "tw_sales_history",
-        "tw_pembelian",
-        "tw_purchases",
-        "kasirq_piutang",
-        "kasirq_hutang",
-        "tw_financials",
-        "kasirq_keuangan",
-        "tw_cash_flow",
-        "tw_expenses",
-        "tw_incomes",
-        "kasirq_saldo",
-        "tw_suppliers",
-        "tw_customers",
-        "kasirq_pelanggan",
-      ];
-
-      keysToRemove.forEach((key) => {
-        localStorage.removeItem(key);
-      });
-
-      // Iterasi pembersihan cadangan seluruh memori lokal
-      const allKeys = Object.keys(localStorage);
-      allKeys.forEach((key) => {
-        if (key.startsWith("tw_") || key.startsWith("kasirq_")) {
-          if (
-            key !== "tw_store_name" &&
-            key !== "tw_app_name" &&
-            key !== "tw_store_address" &&
-            key !== "tw_store_phone"
-          ) {
-            localStorage.removeItem(key);
-          }
-        }
-      });
-
-      window.dispatchEvent(new Event("storage"));
-      alert("✓ BERHASIL FULL RESET! Seluruh stok barang, master SKU, dan data Cloud Supabase telah bersih total (0).");
-      window.location.reload();
-    } catch (err: any) {
-      alert("Gagal mereset data Supabase Cloud: " + (err.message || err));
-    } finally {
-      setLoadingReset(false);
-    }
+    alert("Full Reset dinonaktifkan untuk melindungi SKU, stok, dan riwayat transaksi. Gunakan proses arsip dan koreksi data yang dapat diaudit.");
   };
 
   const featureList: { key: keyof FeatureSettings; title: string; desc: string }[] = [
@@ -603,7 +533,7 @@ export default function PengaturanPage() {
             </p>
             <button
               onClick={handleFullReset}
-              disabled={loadingReset}
+              disabled={true}
               style={{
                 width: "100%",
                 background: "#DC2626",
@@ -621,7 +551,7 @@ export default function PengaturanPage() {
                 boxShadow: "0 4px 12px rgba(220, 38, 38, 0.2)",
               }}
             >
-              <span>🔄</span> {loadingReset ? "Mereset Cloud & Local..." : "Reset Semua Data"}
+              <span>🔄</span> "Reset Semua Data (Dinonaktifkan)"
             </button>
           </div>
 
