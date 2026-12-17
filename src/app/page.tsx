@@ -136,15 +136,6 @@ export default function DashboardPage() {
       </header>
 
       <div className="tw-content" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "20px" }}>
-        {dataWarnings.length > 0 && (
-          <div role="status" style={{ padding: "12px 16px", border: "1px solid #F59E0B", borderRadius: "8px", background: "#FFFBEB", color: "#92400E", fontSize: "0.85rem" }}>
-            <strong>Data belum lengkap dari database:</strong>
-            <ul style={{ margin: "6px 0 0", paddingLeft: "20px" }}>
-              {dataWarnings.map((warning, index) => <li key={index}>{warning}</li>)}
-            </ul>
-            Angka pada modul yang gagal dimuat tidak ditampilkan dari cache lama.
-          </div>
-        )}
         
         {/* KARTU STATISTIK UTAMA (DISELARASKAN DENGAN GAYA POS KASIR) */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
