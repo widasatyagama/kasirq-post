@@ -86,6 +86,16 @@ export async function POST(request: Request) {
           },
         });
       }
+      await tx.finance.create({
+        data: {
+          id: `FIN-${crypto.randomUUID()}`,
+          date: new Date().toISOString(),
+          type: "Keluar",
+          category: "Pembelian",
+          amount: total,
+          description: `Pembelian ${invoiceNumber}`,
+        },
+      });
       return tx.purchase.findUnique({
         where: { id: purchase.id },
         include: { supplier: true, items: { include: { product: true } } },
