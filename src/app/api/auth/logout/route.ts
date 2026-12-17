@@ -13,8 +13,12 @@ export async function POST(request: NextRequest) {
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
-    const { data } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
-    if (data.session) await supabase.auth.signOut({ scope: "local" });
+    try {
+      const { data } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+      if (data.session) await supabase.auth.signOut({ scope: "local" });
+    } catch (error) {
+      console.warn("Supabase session revocation failed; browser cookies will still be cleared.", error);
+    }
   }
 
   const response = NextResponse.json({ success: true });
