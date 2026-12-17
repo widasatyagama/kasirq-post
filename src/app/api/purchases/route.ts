@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.purchase.findUnique({ where: { invoiceNumber } });
       if (existing) throw new Error("DUPLICATE_INVOICE");
-      const resolvedItems = [];
+      const resolvedItems: Array<{ productId: string; quantity: number; unitCost: number }> = [];
       for (const item of items) {
         const product = await tx.product.findUnique({ where: { id: item.productId } });
         if (!product) throw new Error("PRODUCT_NOT_FOUND");
