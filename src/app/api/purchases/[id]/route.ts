@@ -97,6 +97,8 @@ export async function PATCH(
             type: STOCK_OUT_TYPE,
             quantity: -item.quantity,
             note: `Pembatalan pembelian ${existing.invoiceNumber}`,
+            sourceType: "PURCHASE_REVERSAL",
+            sourceId: existing.id,
           },
         });
       }
@@ -109,6 +111,8 @@ export async function PATCH(
           category: "Pembatalan Pembelian",
           amount: Number(existing.total),
           description: `Pembalikan biaya pembelian ${existing.invoiceNumber}`,
+          sourceType: "PURCHASE_REVERSAL",
+          sourceId: existing.id,
         },
       });
 
