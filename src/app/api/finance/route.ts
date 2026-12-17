@@ -22,7 +22,9 @@ export async function POST(request: Request) {
     }
     const record = await prisma.finance.create({
       data: {
-        id: typeof body.id === "string" && body.id ? body.id : `FIN-${crypto.randomUUID()}`,
+        id: `FIN-${crypto.randomUUID()}`,
+        sourceType: "MANUAL",
+        sourceId: null,
         date: typeof body.date === "string" ? body.date : new Date().toISOString(),
         type,
         category: typeof body.category === "string" ? body.category : "Lainnya",
