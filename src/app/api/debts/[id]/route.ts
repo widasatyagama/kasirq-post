@@ -13,13 +13,17 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
+      // Serialize payments against the same debt row to prevent concurrent overpayment.
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "tw_debts" WHERE "id" = ${id} FOR UPDATE`;
       const debt = await tx.debt.findUnique({ where: { id } });
       if (!debt) throw new Error("NOT_FOUND");
+      if (debt.status === "Dibatalkan") throw new Error("CANCELLED");
       const amount = Number(debt.amount ?? 0);
       const paid = Number(debt.paidAmount ?? 0);
       const remaining = Number(debt.remainingAmount ?? amount - paid);
       if (remaining <= 0) throw new Error("ALREADY_PAID");
       if (payment > remaining) throw new Error("OVERPAYMENT");
+
       const newPaid = Number((paid + payment).toFixed(2));
       const newRemaining = Number((remaining - payment).toFixed(2));
       const result = await tx.debt.update({
@@ -27,7 +31,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         data: {
           paidAmount: newPaid,
           remainingAmount: newRemaining,
-          status: newRemaining <= 0 ? "Terbayar" : "Belum Lunas",
+          status: newRemaining <= 0 ? "Lunas" : "Belum Lunas",
         },
       });
       await tx.finance.create({
@@ -46,6 +50,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     if (error instanceof Error && error.message === "NOT_FOUND") return NextResponse.json({ success: false, error: "Data piutang tidak ditemukan." }, { status: 404 });
+    if (error instanceof Error && error.message === "CANCELLED") return NextResponse.json({ success: false, error: "Piutang yang sudah dibatalkan tidak dapat menerima pembayaran." }, { status: 409 });
     if (error instanceof Error && error.message === "ALREADY_PAID") return NextResponse.json({ success: false, error: "Piutang ini sudah lunas." }, { status: 409 });
     if (error instanceof Error && error.message === "OVERPAYMENT") return NextResponse.json({ success: false, error: "Nominal melebihi sisa piutang." }, { status: 400 });
     console.error("PATCH debt failed", error);
