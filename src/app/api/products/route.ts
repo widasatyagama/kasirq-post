@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { supabase } from "@/lib/supabase";
+import { getSupabaseClient } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 const asNumber = (value: unknown, fallback = 0) => {
   if (value === undefined || value === null || value === "") return fallback;
@@ -10,8 +13,8 @@ const asNumber = (value: unknown, fallback = 0) => {
 
 export async function GET() {
   try {
-    // Read the existing owner's catalog directly from the verified kasirq-db project.
-    // Preview is explicitly read-only; all mutation requests are blocked by middleware.
+    // Initialize Supabase only when the request executes, never during build.
+    const supabase = getSupabaseClient();
     const { data: products, error } = await supabase
       .from("tw_products")
       .select("*")
@@ -49,6 +52,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (process.env.KASIRQ_PREVIEW_READ_ONLY === "true") {
+    return NextResponse.json(
+      { success: false, error: "Preview sedang dalam mode hanya-baca." },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = await request.json();
     const sku = typeof body.skuCode === "string" ? body.skuCode.trim() :
