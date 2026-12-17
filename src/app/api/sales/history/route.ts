@@ -1,55 +1,40 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   try {
-    const { data: salesHistory, error } = await supabase
-      .from("sales_history")
-      .select("*")
-      .order("date", { ascending: false });
-
-    if (error) {
-      throw error;
-    }
-
-    // Mapping data agar sesuai dengan struktur format frontend
-    const sales = (salesHistory || []).map((sale) => {
-      const itemsList = typeof sale.items === "string" ? JSON.parse(sale.items) : (sale.items || []);
-      const totalAmt = Number(sale.total) || 0;
-
+    const rows = await prisma.sale.findMany({ orderBy: { createdAt: "desc" } });
+    const data = rows.map((sale) => {
+      const items = Array.isArray(sale.items) ? sale.items as Array<Record<string, unknown>> : [];
       return {
         id: sale.id,
         invoiceNo: sale.id,
-        totalAmount: totalAmt,
-        payAmount: Number(sale.pay) || 0,
-        changeAmount: Number(sale.change) || 0,
-        customerName: sale.customer_name || "Umum",
-        paymentMethod: sale.payment_method || "Tunai",
-        createdAt: sale.date,
-        customer: { name: sale.customer_name || "Umum" },
-        items: itemsList.map((item: any) => ({
-          qty: item.quantity || item.qty || 1,
-          price: Number(item.price) || 0,
-          subtotal: (Number(item.quantity || item.qty || 1) * Number(item.price || 0)),
-          product: { name: item.name || item.productName || "Barang" }
-        }))
+        totalAmount: Number(sale.total ?? 0),
+        payAmount: Number(sale.pay ?? 0),
+        changeAmount: Number(sale.change ?? 0),
+        customerName: sale.customerName ?? "Umum",
+        paymentMethod: sale.paymentMethod ?? "Tunai",
+        status: sale.status,
+        createdAt: sale.date ?? sale.createdAt,
+        customer: { name: sale.customerName ?? "Umum" },
+        items: items.map((item) => ({
+          qty: Number(item.qty ?? item.quantity ?? 0),
+          price: Number(item.sellPrice ?? item.price ?? 0),
+          subtotal: Number(item.subtotal ?? 0),
+          product: { name: String(item.name ?? "Barang") },
+        })),
       };
     });
-
-    const totalRevenue = sales.reduce((acc, sale) => acc + sale.totalAmount, 0);
-
     return NextResponse.json({
       success: true,
-      data: sales,
+      data,
       summary: {
-        totalTransactions: sales.length,
-        totalRevenue,
+        totalTransactions: data.filter((sale) => sale.status !== "CANCELLED").length,
+        totalRevenue: data.filter((sale) => sale.status !== "CANCELLED").reduce((sum, sale) => sum + sale.totalAmount, 0),
       },
     });
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || "Gagal mengambil data riwayat penjualan" },
-      { status: 500 }
-    );
+  } catch (error) {
+    console.error("GET sales history failed", error);
+    return NextResponse.json({ success: false, error: "Gagal mengambil riwayat penjualan." }, { status: 500 });
   }
 }
