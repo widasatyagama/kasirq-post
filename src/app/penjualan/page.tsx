@@ -115,6 +115,9 @@ export default function PenjualanPage() {
   const totalBonSales = sales
     .filter((s) => s.paymentMethod === "bon")
     .reduce((sum, s) => sum + Number(s.remainingAmount ?? s.total ?? 0), 0);
+  const totalSalesAmount = sales
+    .filter((s) => s.paymentMethod !== "dibatalkan")
+    .reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
 
   // Fungsi Share Struk ke WhatsApp
   const handleShareWhatsApp = (sale: any) => {
@@ -203,7 +206,7 @@ export default function PenjualanPage() {
 
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #D97706", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
             <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Akumulasi Seluruh Penjualan</span>
-            <strong style={{ fontSize: "1.4rem", color: "#D97706", fontWeight: "700" }}>Rp {(totalCashSales + totalBonSales).toLocaleString("id-ID")}</strong>
+            <strong style={{ fontSize: "1.4rem", color: "#D97706", fontWeight: "700" }}>Rp {totalSalesAmount.toLocaleString("id-ID")}</strong>
             <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Dari {sales.length} total transaksi</span>
           </div>
 
