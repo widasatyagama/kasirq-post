@@ -35,12 +35,16 @@ export async function POST(request: Request) {
       ? body.invoiceNumber.trim()
       : `PO-${Date.now()}`;
     const result = await prisma.$transaction(async (tx) => {
+      if (body.supplierId) {
+        const supplier = await tx.supplier.findUnique({ where: { id: String(body.supplierId) } });
+        if (!supplier) throw new Error("SUPPLIER_NOT_FOUND");
+      }
       const existing = await tx.purchase.findUnique({ where: { invoiceNumber } });
       if (existing) throw new Error("DUPLICATE_INVOICE");
       const resolvedItems: Array<{ productId: string; quantity: number; unitCost: number }> = [];
       for (const item of items) {
         const product = await tx.product.findUnique({ where: { id: item.productId } });
-        if (!product) throw new Error("PRODUCT_NOT_FOUND");
+        if (!product || product.isActive === false) throw new Error("PRODUCT_NOT_FOUND");
         const unitCost = item.unitCost > 0 ? item.unitCost : Number(product.buyPrice ?? 0);
         resolvedItems.push({ ...item, unitCost });
       }
@@ -105,7 +109,8 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof Error && error.message === "INVALID_ITEM") return NextResponse.json({ success: false, error: "SKU, jumlah, atau harga modal tidak valid." }, { status: 400 });
     if (error instanceof Error && error.message === "DUPLICATE_INVOICE") return NextResponse.json({ success: false, error: "Nomor invoice pembelian sudah digunakan." }, { status: 409 });
-    if (error instanceof Error && error.message === "PRODUCT_NOT_FOUND") return NextResponse.json({ success: false, error: "Produk tidak ditemukan. Stok tidak berubah." }, { status: 404 });
+    if (error instanceof Error && error.message === "PRODUCT_NOT_FOUND") return NextResponse.json({ success: false, error: "Produk tidak ditemukan atau sudah diarsipkan. Stok tidak berubah." }, { status: 404 });
+    if (error instanceof Error && error.message === "SUPPLIER_NOT_FOUND") return NextResponse.json({ success: false, error: "Supplier tidak ditemukan." }, { status: 404 });
     if (error instanceof Error && error.message === "INVALID_TOTAL") return NextResponse.json({ success: false, error: "Total pembelian tidak valid." }, { status: 400 });
     console.error("POST purchases failed", error);
     return NextResponse.json({ success: false, error: "Pembelian gagal. Perubahan stok dan riwayat telah dibatalkan." }, { status: 500 });
