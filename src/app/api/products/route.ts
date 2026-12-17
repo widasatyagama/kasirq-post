@@ -57,20 +57,34 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Harga dan stok harus berupa angka nol atau lebih." }, { status: 400 });
     }
 
-    const product = await prisma.product.create({
-      data: {
-        id: sku,
-        name,
-        category: typeof body.category === "string" && body.category.trim() ? body.category.trim() : "Umum",
-        buyPrice,
-        retailPrice,
-        wholesalePrice,
-        stock,
-        unit: typeof body.unit === "string" && body.unit.trim() ? body.unit.trim() : "kg",
-        isActive: true,
-        status: "active",
-        updatedAt: new Date(),
-      },
+    const product = await prisma.$transaction(async (tx) => {
+      const created = await tx.product.create({
+        data: {
+          id: sku,
+          name,
+          category: typeof body.category === "string" && body.category.trim() ? body.category.trim() : "Umum",
+          buyPrice,
+          retailPrice,
+          wholesalePrice,
+          stock,
+          unit: typeof body.unit === "string" && body.unit.trim() ? body.unit.trim() : "kg",
+          isActive: true,
+          status: "active",
+          updatedAt: new Date(),
+        },
+      });
+      if (stock > 0) {
+        await tx.stockMovement.create({
+          data: {
+            id: crypto.randomUUID(),
+            productId: sku,
+            type: "IN",
+            quantity: stock,
+            note: "Stok awal saat produk didaftarkan",
+          },
+        });
+      }
+      return created;
     });
     return NextResponse.json({ success: true, data: product }, { status: 201 });
   } catch (error) {
