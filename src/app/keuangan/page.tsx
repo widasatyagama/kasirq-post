@@ -38,17 +38,18 @@ export default function KeuanganPage() {
   };
 
   useEffect(() => {
-    loadFinancialData();
-
+    void loadFinancialData();
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
+    const handleStorageChange = () => void loadFinancialData();
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
-    const handleStorageChange = () => loadFinancialData();
     window.addEventListener("storage", handleStorageChange);
-
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("storage", handleStorageChange);
     };
   }, []);
 
