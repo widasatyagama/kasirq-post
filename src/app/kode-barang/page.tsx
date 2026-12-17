@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { supabase } from "@/lib/supabase";
 
 export default function KodeBarangPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -26,26 +25,14 @@ export default function KodeBarangPage() {
 
   const loadProducts = async () => {
     try {
-      const { data, error } = await supabase.from("tw_products").select("*");
-      if (!error && data) {
-        setProducts(data);
-        localStorage.setItem("tw_products", JSON.stringify(data));
-      } else {
-        fallbackLoadLocal();
-      }
-    } catch (e) {
-      fallbackLoadLocal();
-    }
-  };
-
-  const fallbackLoadLocal = () => {
-    const saved = localStorage.getItem("tw_products");
-    if (saved) {
-      try {
-        setProducts(JSON.parse(saved));
-      } catch (e) {
-        setProducts([]);
-      }
+      const response = await fetch("/api/products", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error(result.error || "Gagal memuat produk.");
+      setProducts(result.data);
+      localStorage.setItem("tw_products", JSON.stringify(result.data));
+    } catch {
+      const saved = localStorage.getItem("tw_products");
+      if (saved) { try { setProducts(JSON.parse(saved)); } catch { setProducts([]); } }
     }
   };
 
@@ -64,21 +51,6 @@ export default function KodeBarangPage() {
       skuInputRef.current.focus();
     }
 
-    const channel = supabase
-      .channel("public:tw_products_kode")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_products" }, () => {
-        loadProducts();
-      })
-      .subscribe();
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("storage", handleStorageChange);
-      if (scannerRef.current) {
-        scannerRef.current.clear().catch(() => {});
-      }
-      supabase.removeChannel(channel);
     };
   }, []);
 
@@ -157,83 +129,58 @@ export default function KodeBarangPage() {
 
   const handleSaveSku = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!skuCode || !name || retailPrice === "" || wholesalePrice === "") {
+    if (!skuCode.trim() || !name.trim() || retailPrice === "" || wholesalePrice === "") {
       alert("Mohon lengkapi Kode SKU, Nama Barang, Harga Retail, dan Harga Grosir!");
       return;
     }
-
     const cleanSku = skuCode.trim();
-    const existingIndex = products.findIndex((p) => (p.skuCode || p.skucode)?.toLowerCase() === cleanSku.toLowerCase());
-    const parsedStockValue = stock === "" ? 0 : parseFloat(String(stock));
-
-    const productPayload = {
+    const existing = products.some((p) => (p.skuCode || p.skucode)?.toLowerCase() === cleanSku.toLowerCase());
+    const payload = {
       skuCode: cleanSku,
-      name,
+      name: name.trim(),
       category: category || "Sembako",
       buyPrice: buyPrice === "" ? 0 : Number(buyPrice),
       retailPrice: Number(retailPrice),
       wholesalePrice: Number(wholesalePrice),
-      stock: parsedStockValue,
+      stock: stock === "" ? 0 : Number(stock),
       unit: unit || "kg",
     };
-
-    const { error } = await supabase.from("tw_products").upsert([productPayload], { onConflict: "skuCode" });
-    
-    if (error) {
-      alert("Gagal menyimpan ke Cloud Database: " + error.message);
-      return;
-    }
-
-    let updatedProducts = [...products];
-    if (existingIndex >= 0) {
-      updatedProducts[existingIndex] = { ...updatedProducts[existingIndex], ...productPayload };
-      setMessage(`✓ Master SKU ${cleanSku} berhasil diperbarui!`);
-    } else {
-      updatedProducts = [productPayload, ...updatedProducts];
-      setMessage(`✓ Master SKU ${cleanSku} berhasil diregistrasi!`);
-    }
-
-    setProducts(updatedProducts);
-    localStorage.setItem("tw_products", JSON.stringify(updatedProducts));
-    window.dispatchEvent(new Event("storage"));
-
-    setSkuCode("");
-    setName("");
-    setCategory("Sembako");
-    setBuyPrice("");
-    setRetailPrice("");
-    setWholesalePrice("");
-    setStock("");
-    setUnit("kg");
-    setTimeout(() => setMessage(""), 4000);
-
-    if (skuInputRef.current) {
-      skuInputRef.current.focus();
+    try {
+      const response = await fetch(existing ? `/api/products/${encodeURIComponent(cleanSku)}` : "/api/products", {
+        method: existing ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal menyimpan SKU.");
+        return;
+      }
+      await loadProducts();
+      setMessage(existing ? `✓ Master SKU ${cleanSku} berhasil diperbarui!` : `✓ Master SKU ${cleanSku} berhasil diregistrasi!`);
+      setSkuCode(""); setName(""); setCategory("Sembako"); setBuyPrice(""); setRetailPrice(""); setWholesalePrice(""); setStock(""); setUnit("kg");
+      setTimeout(() => setMessage(""), 4000);
+      skuInputRef.current?.focus();
+    } catch {
+      alert("Koneksi gagal. SKU belum dipastikan tersimpan.");
     }
   };
 
   const handleDeleteProduct = async (sku: string) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus produk dengan SKU "${sku}" secara permanen?`)) {
-      return;
+    if (!confirm(`Produk SKU "${sku}" akan diarsipkan. SKU dan riwayat transaksi tetap dipertahankan. Lanjutkan?`)) return;
+    try {
+      const response = await fetch(`/api/products/${encodeURIComponent(sku)}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal mengarsipkan produk.");
+        return;
+      }
+      await loadProducts();
+      setMessage(`Produk SKU ${sku} berhasil diarsipkan.`);
+      setTimeout(() => setMessage(""), 4000);
+    } catch {
+      alert("Koneksi gagal. Produk belum diubah.");
     }
-
-    const { error } = await supabase
-      .from("tw_products")
-      .delete()
-      .eq("skuCode", sku);
-
-    if (error) {
-      alert("Gagal menghapus produk dari Cloud: " + error.message);
-      return;
-    }
-
-    const updated = products.filter((p) => (p.skuCode || p.skucode) !== sku);
-    setProducts(updated);
-    localStorage.setItem("tw_products", JSON.stringify(updated));
-    window.dispatchEvent(new Event("storage"));
-
-    setMessage(`🗑️ Produk SKU ${sku} berhasil dihapus permanen!`);
-    setTimeout(() => setMessage(""), 4000);
   };
 
   const filteredProducts = products.filter(
