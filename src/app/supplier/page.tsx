@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function SupplierPage() {
   const [suppliers, setSuppliers] = useState<any[]>([]);
@@ -13,30 +12,14 @@ export default function SupplierPage() {
 
   const loadSuppliers = async () => {
     try {
-      const { data, error } = await supabase
-        .from("tw_suppliers")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!error && data) {
-        setSuppliers(data);
-        localStorage.setItem("tw_suppliers", JSON.stringify(data));
-      } else {
-        fallbackLoadLocal();
-      }
-    } catch (e) {
-      fallbackLoadLocal();
-    }
-  };
-
-  const fallbackLoadLocal = () => {
-    const saved = localStorage.getItem("tw_suppliers");
-    if (saved) {
-      try {
-        setSuppliers(JSON.parse(saved));
-      } catch (e) {
-        setSuppliers([]);
-      }
+      const response = await fetch("/api/suppliers", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error(result.error || "Gagal memuat data.");
+      setSuppliers(result.data);
+      localStorage.setItem("tw_suppliers", JSON.stringify(result.data));
+    } catch {
+      const saved = localStorage.getItem("tw_suppliers");
+      if (saved) { try { setSuppliers(JSON.parse(saved)); } catch { setSuppliers([]); } }
     }
   };
 
@@ -49,54 +32,35 @@ export default function SupplierPage() {
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    // Supabase Realtime Subscription untuk sinkronisasi supplier
-    const channel = supabase
-      .channel("public:tw_suppliers")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_suppliers" }, () => {
-        loadSuppliers();
-      })
-      .subscribe();
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-      supabase.removeChannel(channel);
     };
   }, []);
 
   const handleAddSupplier = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !phone) {
-      alert("Mohon lengkapi Nama Supplier dan No. Telepon!");
+    if (!name.trim() || !phone.trim()) {
+      alert("Nama dan nomor telepon wajib diisi!");
       return;
     }
-
-    const supplierId = "SUP-" + Date.now();
-    const newSupplier = {
-      id: supplierId,
-      name: name.trim(),
-      contact: contact.trim() || "-",
-      phone: phone.trim(),
-      created_at: new Date().toISOString(),
-    };
-
-    // Simpan ke Supabase Cloud
-    const { error } = await supabase.from("tw_suppliers").insert([newSupplier]);
-
-    if (error) {
-      alert("Gagal menyimpan ke Cloud Database: " + error.message);
-      return;
+    try {
+      const response = await fetch("/api/suppliers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), phone: phone.trim(), address: contact.trim() || null }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal menyimpan data.");
+        return;
+      }
+      await loadSuppliers();
+      setMessage("Supplier berhasil disimpan!");
+      setName("");
+      setContact("");
+      setPhone("");
+      setTimeout(() => setMessage(""), 3000);
+    } catch {
+      alert("Koneksi gagal. Data belum tersimpan ke server.");
     }
-
-    const updated = [newSupplier, ...suppliers];
-    setSuppliers(updated);
-    localStorage.setItem("tw_suppliers", JSON.stringify(updated));
-
-    setMessage("Supplier baru berhasil ditambahkan!");
-    setName("");
-    setContact("");
-    setPhone("");
-    setTimeout(() => setMessage(""), 3000);
   };
 
   return (
