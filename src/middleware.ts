@@ -7,7 +7,7 @@ const REFRESH_COOKIE = "kasirq-refresh-token";
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isLogin = pathname === "/login";
-  const isAuthApi = pathname.startsWith("/api/auth/");
+  const isAuthApi = pathname === "/api/auth/login" || pathname === "/api/auth/logout";
   if (isLogin || isAuthApi) return NextResponse.next();
 
   const ownerEmail = process.env.KASIRQ_OWNER_EMAIL?.trim().toLowerCase();
