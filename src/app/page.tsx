@@ -24,17 +24,23 @@ export default function DashboardPage() {
     try {
       const response = await fetch("/api/dashboard", { cache: "no-store" });
       const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.error || "Gagal memuat dashboard.");
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Data dashboard belum dapat dimuat dari database.");
+      }
       products = result.data.products || [];
       rawSales = result.data.sales || [];
       debts = result.data.debts || [];
+      // Cache is retained only as a convenience for other screens. It is never
+      // used as a fallback for dashboard totals because it may be stale.
       localStorage.setItem("tw_products", JSON.stringify(products));
       localStorage.setItem("tw_sales_history", JSON.stringify(rawSales));
       localStorage.setItem("kasirq_piutang", JSON.stringify(debts));
-    } catch {
-      products = JSON.parse(localStorage.getItem("tw_products") || "[]");
-      rawSales = JSON.parse(localStorage.getItem("tw_sales_history") || "[]");
-      debts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
+    } catch (error) {
+      console.error("Dashboard data unavailable:", error);
+      setStats({ totalProducts: 0, totalSales: 0, totalRevenue: 0, totalProfit: 0, totalDebts: 0 });
+      setLowStockItems([]);
+      setRecentSales([]);
+      return;
     }
 
     const sales = rawSales.map((s: any) => {
