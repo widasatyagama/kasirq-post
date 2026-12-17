@@ -103,7 +103,7 @@ export default function KeuanganPage() {
     .filter((finance) => {
       const type = String(finance.type ?? "").toLowerCase();
       const category = String(finance.category ?? "").toLowerCase();
-      return type === "keluar" && category !== "pembelian" && category !== "pembatalan penjualan";
+      return (type === "keluar" || type === "pengeluaran") && category !== "pembelian" && category !== "pembatalan penjualan";
     })
     .reduce((sum, finance) => sum + Number(finance.amount ?? 0), 0);
 
@@ -169,9 +169,9 @@ export default function KeuanganPage() {
           </div>
 
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #0284C7", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
-            <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Estimasi Selisih / Kas Bersih</span>
+            <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Estimasi Laba Operasional</span>
             <strong style={{ fontSize: "1.3rem", color: "#0284C7", fontWeight: "700" }}>Rp {estimatedProfit.toLocaleString("id-ID")}</strong>
-            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Kas Masuk dikurangi Total Modal</span>
+            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Penjualan dikurangi HPP dan pengeluaran operasional</span>
           </div>
 
         </div>
@@ -202,7 +202,7 @@ export default function KeuanganPage() {
                           </strong>
                           <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: "500" }}>{s.date ? new Date(s.date).toLocaleString("id-ID") : "-"}</span>
                         </div>
-                        <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#059669" }}>+Rp {(s.total || 0).toLocaleString("id-ID")}</span>
+                        <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#059669" }}>+Rp {Number(s.outstandingAmount ?? s.total ?? 0).toLocaleString("id-ID")}</span>
                       </div>
                     );
                   })
