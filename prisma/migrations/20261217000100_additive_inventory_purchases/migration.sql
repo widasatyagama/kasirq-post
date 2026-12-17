@@ -27,11 +27,15 @@ CREATE TABLE IF NOT EXISTS public.tw_stock_movements (
   product_id text NOT NULL REFERENCES public.tw_products("skuCode") ON DELETE RESTRICT,
   type text NOT NULL CHECK (type IN ('IN', 'OUT', 'ADJUSTMENT')),
   quantity numeric NOT NULL CHECK (quantity <> 0),
+  source_type text,
+  source_id text,
   note text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS tw_stock_movements_product_created_idx
   ON public.tw_stock_movements (product_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS tw_stock_movements_source_idx
+  ON public.tw_stock_movements (source_type, source_id);
 
 CREATE TABLE IF NOT EXISTS public.tw_purchases (
   id text PRIMARY KEY,
@@ -56,3 +60,11 @@ CREATE TABLE IF NOT EXISTS public.tw_purchase_items (
 );
 CREATE INDEX IF NOT EXISTS tw_purchase_items_purchase_idx ON public.tw_purchase_items (purchase_id);
 CREATE INDEX IF NOT EXISTS tw_purchase_items_product_idx ON public.tw_purchase_items (product_id);
+
+-- Link cash ledger entries to their originating module so reconciliation/reset
+-- never depends on parsing free-text descriptions.
+ALTER TABLE public.tw_finances ADD COLUMN IF NOT EXISTS source_type text;
+ALTER TABLE public.tw_finances ADD COLUMN IF NOT EXISTS source_id text;
+CREATE INDEX IF NOT EXISTS tw_finances_source_idx ON public.tw_finances (source_type, source_id);
+ALTER TABLE public.tw_stock_movements ADD COLUMN IF NOT EXISTS source_type text;
+ALTER TABLE public.tw_stock_movements ADD COLUMN IF NOT EXISTS source_id text;
