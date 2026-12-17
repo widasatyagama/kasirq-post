@@ -85,8 +85,11 @@ model Finance {
   category    String?
   amount      Decimal? @default(0)
   description String?
+  sourceType  String?  @map("source_type")
+  sourceId    String?  @map("source_id")
   createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  @@index([sourceType, sourceId])
   @@map("tw_finances")
 }
 
@@ -105,11 +108,14 @@ model StockMovement {
   productId String   @map("product_id")
   type      String
   quantity  Decimal  @db.Decimal(65, 30)
+  sourceType String?  @map("source_type")
+  sourceId   String?  @map("source_id")
   note      String?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@index([productId, createdAt])
+  @@index([sourceType, sourceId])
   @@map("tw_stock_movements")
 }
 
