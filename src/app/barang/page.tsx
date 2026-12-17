@@ -92,6 +92,7 @@ export default function BarangPage() {
       retailPrice: Number(retailPrice) || 0,
       wholesalePrice: Number(wholesalePrice) || 0,
       stock: Number(stock) || 0,
+      ...(editData ? { expectedStock: Number(editData.stock ?? 0) } : {}),
       unit: unit.trim() || "kg",
     };
 
