@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function KeuanganPage() {
   const [salesHistory, setSalesHistory] = useState<any[]>([]);
@@ -11,79 +10,31 @@ export default function KeuanganPage() {
   const [isOnline, setIsOnline] = useState(true);
 
   const loadFinancialData = async () => {
-    let loadedSales: any[] = [];
-    let loadedFinances: any[] = [];
-    let loadedDebts: any[] = [];
-    let loadedProducts: any[] = [];
-
     try {
-      // 1. Ambil data penjualan dari tw_sales_history
-      const { data: salesData, error: salesError } = await supabase
-        .from("tw_sales_history")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!salesError && salesData) {
-        loadedSales = salesData;
-        localStorage.setItem("tw_sales_history", JSON.stringify(salesData));
-      } else {
-        const savedSales = localStorage.getItem("tw_sales_history");
-        if (savedSales) loadedSales = JSON.parse(savedSales);
+      const [dashboardResponse, financeResponse] = await Promise.all([
+        fetch("/api/dashboard", { cache: "no-store" }),
+        fetch("/api/finance", { cache: "no-store" }),
+      ]);
+      const dashboard = await dashboardResponse.json();
+      const finance = await financeResponse.json();
+      if (!dashboardResponse.ok || !dashboard.success || !financeResponse.ok || !finance.success) {
+        throw new Error("Gagal memuat data keuangan.");
       }
-    } catch (e) {
-      const savedSales = localStorage.getItem("tw_sales_history");
-      if (savedSales) loadedSales = JSON.parse(savedSales);
+      const data = dashboard.data;
+      setSalesHistory(data.sales || []);
+      setDebtsHistory(data.debts || []);
+      setProductsList(data.products || []);
+      setFinancesHistory(finance.data || []);
+      localStorage.setItem("tw_sales_history", JSON.stringify(data.sales || []));
+      localStorage.setItem("kasirq_piutang", JSON.stringify(data.debts || []));
+      localStorage.setItem("tw_products", JSON.stringify(data.products || []));
+      localStorage.setItem("tw_purchase_history", JSON.stringify(finance.data || []));
+    } catch {
+      setSalesHistory(JSON.parse(localStorage.getItem("tw_sales_history") || "[]"));
+      setFinancesHistory(JSON.parse(localStorage.getItem("tw_purchase_history") || "[]"));
+      setDebtsHistory(JSON.parse(localStorage.getItem("kasirq_piutang") || "[]"));
+      setProductsList(JSON.parse(localStorage.getItem("tw_products") || "[]"));
     }
-
-    try {
-      // 2. Ambil data keuangan/pelunasan dari tw_finances
-      const { data: finData, error: finError } = await supabase
-        .from("tw_finances")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!finError && finData) {
-        loadedFinances = finData;
-        localStorage.setItem("tw_purchase_history", JSON.stringify(finData));
-      } else {
-        const savedFin = localStorage.getItem("tw_purchase_history");
-        if (savedFin) loadedFinances = JSON.parse(savedFin);
-      }
-    } catch (e) {
-      const savedFin = localStorage.getItem("tw_purchase_history");
-      if (savedFin) loadedFinances = JSON.parse(savedFin);
-    }
-
-    try {
-      // 3. Ambil data piutang tw_debts untuk cek status pelunasan bon
-      const { data: debtData } = await supabase.from("tw_debts").select("*");
-      if (debtData) {
-        loadedDebts = debtData;
-        localStorage.setItem("kasirq_piutang", JSON.stringify(debtData));
-      } else {
-        loadedDebts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
-      }
-    } catch (e) {
-      loadedDebts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
-    }
-
-    try {
-      // 4. Ambil data produk untuk total modal (buyPrice * stock)
-      const { data: prodData } = await supabase.from("tw_products").select("*");
-      if (prodData) {
-        loadedProducts = prodData;
-        localStorage.setItem("tw_products", JSON.stringify(prodData));
-      } else {
-        loadedProducts = JSON.parse(localStorage.getItem("tw_products") || "[]");
-      }
-    } catch (e) {
-      loadedProducts = JSON.parse(localStorage.getItem("tw_products") || "[]");
-    }
-
-    setSalesHistory(loadedSales);
-    setFinancesHistory(loadedFinances);
-    setDebtsHistory(loadedDebts);
-    setProductsList(loadedProducts);
   };
 
   useEffect(() => {
@@ -98,34 +49,6 @@ export default function KeuanganPage() {
     const handleStorageChange = () => loadFinancialData();
     window.addEventListener("storage", handleStorageChange);
 
-    const salesChannel = supabase
-      .channel("public:tw_sales_history_finance_v3")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_sales_history" }, () => {
-        loadFinancialData();
-      })
-      .subscribe();
-
-    const financesChannel = supabase
-      .channel("public:tw_finances_finance_v3")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_finances" }, () => {
-        loadFinancialData();
-      })
-      .subscribe();
-
-    const debtsChannel = supabase
-      .channel("public:tw_debts_finance_v3")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_debts" }, () => {
-        loadFinancialData();
-      })
-      .subscribe();
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("storage", handleStorageChange);
-      supabase.removeChannel(salesChannel);
-      supabase.removeChannel(financesChannel);
-      supabase.removeChannel(debtsChannel);
     };
   }, []);
 
