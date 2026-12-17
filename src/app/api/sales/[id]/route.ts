@@ -44,6 +44,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
             type: "IN",
             quantity,
             note: `Pembatalan penjualan ${sale.id}`,
+            sourceType: "SALE_REVERSAL",
+            sourceId: sale.id,
           },
         });
       }
@@ -69,6 +71,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
             category: "Pembatalan Penjualan",
             amount: paidToReverse,
             description: `Pengembalian pembayaran transaksi ${sale.id}`,
+            sourceType: "SALE_REVERSAL",
+            sourceId: sale.id,
           },
         });
       }
