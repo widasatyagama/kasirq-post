@@ -91,6 +91,7 @@ export async function PATCH(
 
         await tx.stockMovement.create({
           data: {
+            id: crypto.randomUUID(),
             productId: item.productId,
             type: STOCK_OUT_TYPE,
             quantity: -item.quantity,
