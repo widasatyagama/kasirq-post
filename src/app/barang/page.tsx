@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function BarangPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -22,29 +21,17 @@ export default function BarangPage() {
 
   const loadProducts = async () => {
     try {
-      const { data, error } = await supabase
-        .from("tw_products")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!error && data) {
-        setProducts(data);
-        localStorage.setItem("tw_products", JSON.stringify(data));
-      } else {
-        fallbackLoadLocal();
+      const response = await fetch("/api/products", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) {
+        throw new Error(result.error || "Gagal memuat produk.");
       }
-    } catch (e) {
-      fallbackLoadLocal();
-    }
-  };
-
-  const fallbackLoadLocal = () => {
-    const saved = localStorage.getItem("tw_products");
-    if (saved) {
-      try {
-        setProducts(JSON.parse(saved));
-      } catch (e) {
-        setProducts([]);
+      setProducts(result.data);
+      localStorage.setItem("tw_products", JSON.stringify(result.data));
+    } catch (error) {
+      const saved = localStorage.getItem("tw_products");
+      if (saved) {
+        try { setProducts(JSON.parse(saved)); } catch { setProducts([]); }
       }
     }
   };
@@ -92,57 +79,56 @@ export default function BarangPage() {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      alert("Nama barang wajib diisi!");
+    if (!name.trim() || !skuCode.trim()) {
+      alert("SKU dan nama barang wajib diisi!");
       return;
     }
 
     const payload = {
-      skuCode: skuCode || "TW-" + Date.now(),
+      skuCode: skuCode.trim(),
       name: name.trim(),
-      category: category.trim(),
+      category: category.trim() || "Umum",
       buyPrice: Number(buyPrice) || 0,
       retailPrice: Number(retailPrice) || 0,
       wholesalePrice: Number(wholesalePrice) || 0,
       stock: Number(stock) || 0,
       unit: unit.trim() || "kg",
-      status: "active",
-      updated_at: new Date().toISOString()
     };
 
-    if (editData) {
-      // Update
-      const { error } = await supabase
-        .from("tw_products")
-        .update(payload)
-        .eq("skuCode", editData.skuCode);
-
-      if (error) {
-        alert("Gagal memperbarui produk: " + error.message);
+    try {
+      const response = await fetch(
+        editData ? `/api/products/${encodeURIComponent(editData.skuCode)}` : "/api/products",
+        {
+          method: editData ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal menyimpan produk.");
         return;
       }
-    } else {
-      // Insert
-      const { error } = await supabase.from("tw_products").insert([{ ...payload, created_at: new Date().toISOString() }]);
-      if (error) {
-        alert("Gagal menambah produk: " + error.message);
-        return;
-      }
+      setModalOpen(false);
+      await loadProducts();
+    } catch {
+      alert("Koneksi gagal. Produk belum disimpan ke server.");
     }
-
-    setModalOpen(false);
-    loadProducts();
   };
 
   const handleDelete = async (sku: string) => {
-    if (!confirm("Yakin ingin menghapus produk ini?")) return;
-
-    const { error } = await supabase.from("tw_products").delete().eq("skuCode", sku);
-    if (error) {
-      alert("Gagal menghapus: " + error.message);
-      return;
+    if (!confirm("Produk akan diarsipkan. SKU dan riwayat transaksi tetap dipertahankan. Lanjutkan?")) return;
+    try {
+      const response = await fetch(`/api/products/${encodeURIComponent(sku)}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal mengarsipkan produk.");
+        return;
+      }
+      await loadProducts();
+    } catch {
+      alert("Koneksi gagal. Produk belum diubah.");
     }
-    loadProducts();
   };
 
   const filteredProducts = products.filter((p) =>
