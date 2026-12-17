@@ -10,6 +10,19 @@ export async function middleware(request: NextRequest) {
   const isAuthApi = pathname === "/api/auth/login" || pathname === "/api/auth/logout";
   if (isLogin || isAuthApi) return NextResponse.next();
 
+  // Preview deployments are read-only by default when explicitly enabled.
+  // This guard runs before session handling and blocks every mutating API route.
+  const previewReadOnly =
+    process.env.VERCEL_ENV === "preview" &&
+    process.env.KASIRQ_PREVIEW_READ_ONLY === "true";
+  if (previewReadOnly && pathname.startsWith("/api/") &&
+      !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    return NextResponse.json(
+      { success: false, error: "Mode Preview hanya dapat dibaca; perubahan data dinonaktifkan." },
+      { status: 403 }
+    );
+  }
+
   const ownerEmail = process.env.KASIRQ_OWNER_EMAIL?.trim().toLowerCase();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
