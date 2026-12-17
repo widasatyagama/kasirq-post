@@ -36,15 +36,30 @@ export async function PUT(request: Request, { params }: RouteContext) {
     if ([buyPrice, retailPrice, wholesalePrice, stock].some((n) => !Number.isFinite(n))) {
       return NextResponse.json({ success: false, error: "Harga dan stok harus angka nol atau lebih." }, { status: 400 });
     }
-    const product = await prisma.product.update({
-      where: { id },
-      data: {
-        ...(typeof body.name === "string" && body.name.trim() ? { name: body.name.trim() } : {}),
-        ...(typeof body.category === "string" ? { category: body.category.trim() || "Umum" } : {}),
-        buyPrice, retailPrice, wholesalePrice, stock,
-        ...(typeof body.unit === "string" && body.unit.trim() ? { unit: body.unit.trim() } : {}),
-        updatedAt: new Date(),
-      },
+    const product = await prisma.$transaction(async (tx) => {
+      const delta = Number((stock - Number(current.stock ?? 0)).toFixed(4));
+      const updated = await tx.product.update({
+        where: { id },
+        data: {
+          ...(typeof body.name === "string" && body.name.trim() ? { name: body.name.trim() } : {}),
+          ...(typeof body.category === "string" ? { category: body.category.trim() || "Umum" } : {}),
+          buyPrice, retailPrice, wholesalePrice, stock,
+          ...(typeof body.unit === "string" && body.unit.trim() ? { unit: body.unit.trim() } : {}),
+          updatedAt: new Date(),
+        },
+      });
+      if (delta !== 0) {
+        await tx.stockMovement.create({
+          data: {
+            id: crypto.randomUUID(),
+            productId: id,
+            type: "ADJUSTMENT",
+            quantity: delta,
+            note: "Penyesuaian stok melalui edit produk",
+          },
+        });
+      }
+      return updated;
     });
     return NextResponse.json({ success: true, data: product });
   } catch (error) {
