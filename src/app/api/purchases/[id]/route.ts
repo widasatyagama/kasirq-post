@@ -61,6 +61,7 @@ export async function PATCH(
     }
 
     const purchase = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "tw_purchases" WHERE "id" = ${id} FOR UPDATE`;
       const existing = await tx.purchase.findUnique({
         where: { id },
         include: { items: true },
