@@ -13,17 +13,18 @@ export interface FeatureSettings {
   keuangan: boolean;
 }
 
-const DEFAULT_FEATURES: FeatureSettings = {
-  barang: true,
-  kodeBarang: true,
-  pelanggan: true,
-  supplier: true,
-  pembelian: true,
-  penjualan: true,
-  keuangan: true,
-};
+
 
 export default function PengaturanPage() {
+  const DEFAULT_FEATURES: FeatureSettings = {
+    barang: true,
+    kodeBarang: true,
+    pelanggan: true,
+    supplier: true,
+    pembelian: true,
+    penjualan: true,
+    keuangan: true,
+  };
   const [storeName, setStoreName] = useState("KASIRQ STORE");
   const [appName, setAppName] = useState("KasirQ Retail Management");
   const [storeAddress, setStoreAddress] = useState("Jl. Gatot Subroto No. 88, Solo");
