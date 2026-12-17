@@ -1,0 +1,23 @@
+# Kebijakan Reset KasirQ
+
+## Prinsip perlindungan
+- Reset tidak pernah menghapus atau mengganti SKU, nama produk, kategori produk, harga, maupun identitas master produk.
+- Setiap reset adalah tindakan terpisah dengan ruang lingkup eksplisit; tidak ada tombol reset gabungan yang diam-diam menghapus semua modul.
+- Reset operasional menyeluruh adalah tingkat tertinggi untuk mengosongkan data operasional dan memulai ulang aplikasi, bukan menghapus master katalog.
+- Tidak ada reset yang boleh berjalan tanpa autentikasi pemilik, backup yang dapat diverifikasi, pratinjau jumlah data, konfirmasi eksplisit, dan catatan audit.
+
+## Tingkat reset
+1. **Reset data input**: membersihkan data operasional yang dipilih, bukan master SKU/produk. Nilai stok tidak boleh diubah diam-diam; reset stok harus menjadi langkah terpisah dengan preview dan audit.
+2. **Reset piutang**: hanya catatan piutang dan pembayaran yang benar-benar terhubung ke piutang tersebut. Tidak boleh menghapus penjualan asal. Karena skema legacy belum memiliki relasi eksplisit untuk semua arus kas pembayaran, aksi ini tetap terkunci sampai relasi/audit trail tersedia.
+3. **Reset penjualan**: hanya penjualan terpilih/seluruh penjualan sesuai scope, dengan rekonsiliasi stok, piutang, dan kas secara atomik. Jangan menghapus baris finance/debt hanya berdasarkan teks deskripsi.
+4. **Reset pembelian**: pembelian dan item pembelian terkait, beserta mutasi stok dan finance yang memiliki referensi pembelian eksplisit.
+5. **Reset keuangan**: catatan keuangan yang dipilih; tidak boleh mengubah SKU, pelanggan, supplier, atau stok. Entri yang berasal dari transaksi harus dibatalkan melalui transaksi sumber, bukan dihapus secara terpisah.
+6. **Reset operasional menyeluruh**: mengosongkan seluruh transaksi operasional, piutang, pembelian, penjualan, pembayaran, dan ledger terkait secara atomik. Master SKU/produk, kategori, supplier, pelanggan, dan pengaturan toko dipertahankan kecuali pemilik memilih reset master terpisah melalui prosedur khusus.
+
+## Pengaman implementasi
+- Endpoint reset tetap nonaktif sampai server-side owner authentication/authorization tersedia.
+- UI menampilkan pilihan reset per modul secara terpisah dan menjelaskan cakupan; kontrol saat ini dikunci, bukan tombol palsu yang mengaku berhasil.
+- Reset menyeluruh memerlukan backup, verifikasi backup, preview tabel/baris terdampak, konfirmasi ulang, serta audit log.
+- Implementasi transaksi wajib menggunakan relasi ID, bukan pencocokan teks bebas.
+- Setelah reset, lakukan pemeriksaan integritas: SKU unik/tidak kosong, stok tidak negatif, saldo piutang, dan rekonsiliasi kas.
+- Tidak menjalankan reset atau migrasi destruktif pada database produksi selama pengaman di atas belum lulus verifikasi.
