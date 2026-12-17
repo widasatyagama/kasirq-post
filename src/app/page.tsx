@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
 
 export default function DashboardPage() {
   const [storeName, setStoreName] = useState("Toko Wiwid");
@@ -19,132 +18,64 @@ export default function DashboardPage() {
   const loadDashboardData = async () => {
     const savedStore = localStorage.getItem("tw_store_name");
     if (savedStore) setStoreName(savedStore);
-
     let products: any[] = [];
     let rawSales: any[] = [];
     let debts: any[] = [];
-
     try {
-      const { data: prodData } = await supabase.from("tw_products").select("*");
-      if (prodData) {
-        products = prodData;
-        localStorage.setItem("tw_products", JSON.stringify(prodData));
-      } else {
-        products = JSON.parse(localStorage.getItem("tw_products") || "[]");
-      }
-
-      const { data: salesData } = await supabase.from("tw_sales_history").select("*");
-      if (salesData) {
-        rawSales = salesData;
-        localStorage.setItem("tw_sales_history", JSON.stringify(salesData));
-      } else {
-        rawSales = JSON.parse(localStorage.getItem("tw_sales_history") || "[]");
-      }
-
-      const { data: debtData } = await supabase.from("tw_debts").select("*");
-      if (debtData) {
-        debts = debtData;
-        localStorage.setItem("kasirq_piutang", JSON.stringify(debtData));
-      } else {
-        debts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
-      }
-    } catch (e) {
+      const response = await fetch("/api/dashboard", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Gagal memuat dashboard.");
+      products = result.data.products || [];
+      rawSales = result.data.sales || [];
+      debts = result.data.debts || [];
+      localStorage.setItem("tw_products", JSON.stringify(products));
+      localStorage.setItem("tw_sales_history", JSON.stringify(rawSales));
+      localStorage.setItem("kasirq_piutang", JSON.stringify(debts));
+    } catch {
       products = JSON.parse(localStorage.getItem("tw_products") || "[]");
       rawSales = JSON.parse(localStorage.getItem("tw_sales_history") || "[]");
       debts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
     }
 
     const sales = rawSales.map((s: any) => {
-      const statusText = (s.status || "").toLowerCase();
+      const statusText = String(s.status || "").toLowerCase();
       const isBon = statusText.includes("bon") || statusText.includes("piutang") || statusText.includes("unpaid");
       const isTransfer = statusText.includes("transfer");
-
       const matchingDebt = debts.find((d: any) => d.trxid === s.id || d.trxId === s.id || d.id === s.id);
       const isDebtPaidOff = matchingDebt && (matchingDebt.status === "Terbayar" || matchingDebt.status === "Lunas" || Number(matchingDebt.remainingamount ?? matchingDebt.remainingAmount ?? 0) <= 0);
-
-      let resolvedMethod = "Tunai";
-      if (isBon) {
-        resolvedMethod = isDebtPaidOff ? "Terbayar" : "Bon";
-      } else if (isTransfer) {
-        resolvedMethod = "Transfer";
-      }
-
-      return {
-        ...s,
-        paymentMethod: resolvedMethod,
-      };
+      const resolvedMethod = isBon ? (isDebtPaidOff ? "Terbayar" : "Bon") : isTransfer ? "Transfer" : "Tunai";
+      return { ...s, paymentMethod: resolvedMethod };
     });
 
     let totalRev = 0;
     let totalProf = 0;
-
-    sales.forEach((s: any) => {
-      totalRev += s.total || 0;
-      if (s.items && Array.isArray(s.items)) {
-        s.items.forEach((it: any) => {
-          const buyP = it.buyPrice || 0;
-          const sellP = it.sellPrice || 0;
-          const qty = it.qty || 0;
-          totalProf += (sellP - buyP) * qty;
-        });
-      }
+    sales.filter((s: any) => s.status !== "CANCELLED").forEach((s: any) => {
+      totalRev += Number(s.total ?? 0);
+      if (Array.isArray(s.items)) s.items.forEach((it: any) => {
+        totalProf += (Number(it.sellPrice ?? it.price ?? 0) - Number(it.buyPrice ?? 0)) * Number(it.qty ?? it.quantity ?? 0);
+      });
     });
-
-    const activeDebts = debts
-      .filter((d: any) => {
-        const st = (d.status || "").toLowerCase();
-        const rem = Number(d.remainingamount ?? d.remainingAmount ?? d.amount ?? 0);
-        return st !== "lunas" && st !== "terbayar" && rem > 0;
-      })
-      .reduce((sum: number, d: any) => sum + Number(d.remainingamount ?? d.remainingAmount ?? d.amount ?? 0), 0);
-
-    const lowStock = products.filter((p: any) => Number(p.stock || 0) <= 5);
-
+    const activeDebts = debts.filter((d: any) => {
+      const status = String(d.status || "").toLowerCase();
+      const remaining = Number(d.remainingamount ?? d.remainingAmount ?? d.amount ?? 0);
+      return status !== "lunas" && status !== "terbayar" && remaining > 0;
+    }).reduce((sum: number, d: any) => sum + Number(d.remainingamount ?? d.remainingAmount ?? d.amount ?? 0), 0);
     setStats({
       totalProducts: products.length,
-      totalSales: sales.length,
+      totalSales: sales.filter((s: any) => s.status !== "CANCELLED").length,
       totalRevenue: totalRev,
       totalProfit: totalProf,
       totalDebts: activeDebts,
     });
-
-    setLowStockItems(lowStock);
+    setLowStockItems(products.filter((p: any) => Number(p.stock || 0) <= 5));
     setRecentSales(sales.slice(0, 5));
   };
 
   useEffect(() => {
     loadDashboardData();
-
-    const prodChannel = supabase
-      .channel("public:tw_products_dash")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_products" }, () => {
-        loadDashboardData();
-      })
-      .subscribe();
-
-    const salesChannel = supabase
-      .channel("public:tw_sales_dash")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_sales_history" }, () => {
-        loadDashboardData();
-      })
-      .subscribe();
-
-    const debtsChannel = supabase
-      .channel("public:tw_debts_dash")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_debts" }, () => {
-        loadDashboardData();
-      })
-      .subscribe();
-
     const handleStorageChange = () => loadDashboardData();
     window.addEventListener("storage", handleStorageChange);
-
-    return () => {
-      window.removeEventListener("storage", handleStorageChange);
-      supabase.removeChannel(prodChannel);
-      supabase.removeChannel(salesChannel);
-      supabase.removeChannel(debtsChannel);
-    };
+    return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
   return (
