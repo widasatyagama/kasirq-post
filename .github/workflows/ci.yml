@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres?schema=public
+      WIDAWIDU_POSTGRES_PRISMA_URL: postgresql://postgres:postgres@localhost:5432/postgres?schema=public
       NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-only
     steps:
