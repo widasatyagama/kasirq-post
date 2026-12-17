@@ -3,25 +3,27 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 let client: SupabaseClient | null = null;
 
 /**
- * Resolve Supabase configuration at request time, not during Next.js build.
- * Vercel's Supabase integration exposes WIDAWIDU_* variables; NEXT_PUBLIC_*
- * fallbacks support local development and existing environments.
+ * Prefer the explicitly configured kasirq-db Preview endpoint.
+ * WIDAWIDU_* are supplied by a separate Vercel integration resource and must
+ * not override the project-specific URL/key configured for this deployment.
  */
 export function getSupabaseClient(): SupabaseClient {
   if (client) return client;
 
   const url =
-    process.env.WIDAWIDU_SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.WIDAWIDU_SUPABASE_URL ||
     "";
   const key =
-    process.env.WIDAWIDU_SUPABASE_ANON_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.WIDAWIDU_SUPABASE_ANON_KEY ||
+    process.env.WIDAWIDU_SUPABASE_PUBLISHABLE_KEY ||
     "";
 
   if (!url || !key) {
     throw new Error(
-      "Supabase configuration is missing. Set WIDAWIDU_SUPABASE_URL and WIDAWIDU_SUPABASE_ANON_KEY in the Vercel environment."
+      "Supabase configuration is missing. Configure the project-specific NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY."
     );
   }
 
