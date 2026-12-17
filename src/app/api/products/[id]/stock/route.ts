@@ -49,6 +49,8 @@ export async function POST(request: Request, { params }: RouteContext) {
           type: body.type,
           quantity: delta,
           note: typeof body.note === "string" ? body.note.trim() || null : null,
+          sourceType: "MANUAL_STOCK_ADJUSTMENT",
+          sourceId: id,
         },
       });
       return { product: updatedProduct, movement };
