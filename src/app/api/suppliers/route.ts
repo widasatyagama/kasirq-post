@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
   try {
     const data = await prisma.supplier.findMany({ orderBy: { createdAt: "desc" } });
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json({ success: true, data: data.map((supplier) => ({ ...supplier, contact: supplier.contact ?? supplier.address ?? "-" })) });
   } catch (error) {
     console.error("GET suppliers failed", error);
     return NextResponse.json({ success: false, error: "Gagal mengambil data supplier." }, { status: 500 });
@@ -20,6 +20,7 @@ export async function POST(request: Request) {
       data: {
         id: `SUP-${crypto.randomUUID()}`,
         name,
+        contact: typeof body.address === "string" ? body.address.trim() : null,
         phone: typeof body.phone === "string" ? body.phone.trim() : null,
         address: typeof body.address === "string" ? body.address.trim() : null,
       },
