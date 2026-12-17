@@ -75,9 +75,11 @@ export default function MenuPage() {
         if (!cancelled) {
           const rows = Array.isArray(data)
             ? data
-            : Array.isArray(data.items)
-              ? data.items
-              : [];
+            : Array.isArray(data.data)
+              ? data.data
+              : Array.isArray(data.items)
+                ? data.items
+                : [];
           setItems(rows);
         }
       } catch (err) {
