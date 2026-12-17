@@ -38,8 +38,8 @@ export async function GET(request: Request) {
       const finances = await prisma.finance.findMany({ orderBy: { createdAt: "desc" } });
       filename = `Data_Keuangan_${Date.now()}.csv`;
       rows = [
-        ["ID", "Tanggal", "Jenis", "Kategori", "Nominal", "Keterangan"].map(csv).join(","),
-        ...finances.map((f) => [f.id, f.date, f.type, f.category, f.amount, f.description].map(csv).join(",")),
+        ["ID", "Tanggal", "Jenis", "Kategori", "Nominal", "Keterangan", "Sumber Modul", "ID Sumber"].map(csv).join(","),
+        ...finances.map((f) => [f.id, f.date, f.type, f.category, f.amount, f.description, f.sourceType, f.sourceId].map(csv).join(",")),
       ];
     } else {
       return NextResponse.json({ success: false, error: "Jenis export tidak didukung." }, { status: 400 });
