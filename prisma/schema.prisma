@@ -103,7 +103,7 @@ model StockMovement {
   id        String   @id
   productId String   @map("product_id")
   type      String
-  quantity  Decimal  @db.Numeric
+  quantity  Decimal  @db.Decimal(65, 30)
   note      String?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -117,8 +117,8 @@ model Purchase {
   invoiceNumber String   @unique @map("invoice_number")
   supplierId    String?  @map("supplier_id")
   status        String   @default("RECEIVED")
-  subtotal      Decimal  @db.Numeric
-  total         Decimal  @db.Numeric
+  subtotal      Decimal  @db.Decimal(65, 30)
+  total         Decimal  @db.Decimal(65, 30)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   supplier      Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
@@ -133,9 +133,9 @@ model PurchaseItem {
   id        String   @id
   purchaseId String  @map("purchase_id")
   productId String   @map("product_id")
-  quantity  Decimal  @db.Numeric
-  unitCost  Decimal  @map("unit_cost") @db.Numeric
-  subtotal  Decimal  @db.Numeric
+  quantity  Decimal  @db.Decimal(65, 30)
+  unitCost  Decimal  @map("unit_cost") @db.Decimal(65, 30)
+  subtotal  Decimal  @db.Decimal(65, 30)
   purchase  Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
 
