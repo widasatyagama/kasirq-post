@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function PelangganPage() {
   const [customers, setCustomers] = useState<any[]>([]);
@@ -13,30 +12,14 @@ export default function PelangganPage() {
 
   const loadCustomers = async () => {
     try {
-      const { data, error } = await supabase
-        .from("tw_customers")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!error && data) {
-        setCustomers(data);
-        localStorage.setItem("tw_customers", JSON.stringify(data));
-      } else {
-        fallbackLoadLocal();
-      }
-    } catch (e) {
-      fallbackLoadLocal();
-    }
-  };
-
-  const fallbackLoadLocal = () => {
-    const saved = localStorage.getItem("tw_customers");
-    if (saved) {
-      try {
-        setCustomers(JSON.parse(saved));
-      } catch (e) {
-        setCustomers([]);
-      }
+      const response = await fetch("/api/customers", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error(result.error || "Gagal memuat data.");
+      setCustomers(result.data);
+      localStorage.setItem("tw_customers", JSON.stringify(result.data));
+    } catch {
+      const saved = localStorage.getItem("tw_customers");
+      if (saved) { try { setCustomers(JSON.parse(saved)); } catch { setCustomers([]); } }
     }
   };
 
@@ -55,55 +38,35 @@ export default function PelangganPage() {
     };
     window.addEventListener("storage", handleStorageChange);
 
-    // Supabase Realtime Subscription untuk sinkronisasi pelanggan
-    const channel = supabase
-      .channel("public:tw_customers")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_customers" }, () => {
-        loadCustomers();
-      })
-      .subscribe();
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("storage", handleStorageChange);
-      supabase.removeChannel(channel);
     };
   }, []);
 
   const handleAddCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !phone) {
-      alert("Mohon lengkapi Nama Pelanggan dan No. Telepon!");
+    if (!name.trim() || !phone.trim()) {
+      alert("Nama dan nomor telepon wajib diisi!");
       return;
     }
-
-    const customerId = "CUST-" + Date.now();
-    const newCustomer = {
-      id: customerId,
-      name: name.trim(),
-      phone: phone.trim(),
-      address: address.trim() || "-",
-      created_at: new Date().toISOString(),
-    };
-
-    // Simpan ke Supabase Cloud
-    const { error } = await supabase.from("tw_customers").insert([newCustomer]);
-
-    if (error) {
-      alert("Gagal menyimpan ke Cloud Database: " + error.message);
-      return;
+    try {
+      const response = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), phone: phone.trim(), address: address.trim() || null }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal menyimpan data.");
+        return;
+      }
+      await loadCustomers();
+      setMessage("Pelanggan berhasil disimpan!");
+      setName("");
+      setAddress("");
+      setPhone("");
+      setTimeout(() => setMessage(""), 3000);
+    } catch {
+      alert("Koneksi gagal. Data belum tersimpan ke server.");
     }
-
-    const updated = [newCustomer, ...customers];
-    setCustomers(updated);
-    localStorage.setItem("tw_customers", JSON.stringify(updated));
-
-    setMessage("Pelanggan baru berhasil ditambahkan!");
-    setName("");
-    setAddress("");
-    setPhone("");
-    setTimeout(() => setMessage(""), 3000);
   };
 
   return (
