@@ -172,7 +172,7 @@ export async function POST(request: Request) {
           data: {
             id: `FIN-${crypto.randomUUID()}`,
             date,
-            type: "Pemasukan",
+            type: "Masuk",
             category: "Penjualan",
             amount: isDebt ? paid : total,
             description: `Pembayaran ${invoiceNo} - ${customerName}`,
