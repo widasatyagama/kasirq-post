@@ -22,21 +22,27 @@ export async function PUT(request: Request, { params }: RouteContext) {
     if (body.skuCode !== undefined && String(body.skuCode).trim() !== id) {
       return NextResponse.json({ success: false, error: "SKU produk yang sudah tersimpan tidak boleh diganti melalui edit biasa." }, { status: 409 });
     }
+
     const numeric = (value: unknown, fallback: number) => {
       if (value === undefined) return fallback;
       const parsed = Number(value);
       return Number.isFinite(parsed) && parsed >= 0 ? parsed : NaN;
     };
-    const current = await prisma.product.findUnique({ where: { id } });
-    if (!current) return NextResponse.json({ success: false, error: "Produk tidak ditemukan." }, { status: 404 });
-    const buyPrice = numeric(body.buyPrice ?? body.costPrice, Number(current.buyPrice ?? 0));
-    const retailPrice = numeric(body.retailPrice ?? body.price, Number(current.retailPrice ?? 0));
-    const wholesalePrice = numeric(body.wholesalePrice, Number(current.wholesalePrice ?? 0));
-    const stock = numeric(body.stock, Number(current.stock ?? 0));
-    if ([buyPrice, retailPrice, wholesalePrice, stock].some((n) => !Number.isFinite(n))) {
-      return NextResponse.json({ success: false, error: "Harga dan stok harus angka nol atau lebih." }, { status: 400 });
-    }
+
     const product = await prisma.$transaction(async (tx) => {
+      // Lock the SKU row so concurrent checkouts cannot be overwritten by an edit form's stale stock value.
+      await tx.$queryRaw<Array<{ skuCode: string }>>`SELECT "skuCode" FROM "tw_products" WHERE "skuCode" = ${id} FOR UPDATE`;
+      const current = await tx.product.findUnique({ where: { id } });
+      if (!current) throw new Error("NOT_FOUND");
+
+      const buyPrice = numeric(body.buyPrice ?? body.costPrice, Number(current.buyPrice ?? 0));
+      const retailPrice = numeric(body.retailPrice ?? body.price, Number(current.retailPrice ?? 0));
+      const wholesalePrice = numeric(body.wholesalePrice, Number(current.wholesalePrice ?? 0));
+      const stock = numeric(body.stock, Number(current.stock ?? 0));
+      if ([buyPrice, retailPrice, wholesalePrice, stock].some((value) => !Number.isFinite(value))) {
+        throw new Error("INVALID_NUMERIC");
+      }
+
       const delta = Number((stock - Number(current.stock ?? 0)).toFixed(4));
       const updated = await tx.product.update({
         where: { id },
@@ -63,6 +69,8 @@ export async function PUT(request: Request, { params }: RouteContext) {
     });
     return NextResponse.json({ success: true, data: product });
   } catch (error) {
+    if (error instanceof Error && error.message === "NOT_FOUND") return NextResponse.json({ success: false, error: "Produk tidak ditemukan." }, { status: 404 });
+    if (error instanceof Error && error.message === "INVALID_NUMERIC") return NextResponse.json({ success: false, error: "Harga dan stok harus angka nol atau lebih." }, { status: 400 });
     console.error("PUT product failed", error);
     return NextResponse.json({ success: false, error: "Gagal memperbarui produk." }, { status: 500 });
   }
