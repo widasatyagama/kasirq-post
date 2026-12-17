@@ -24,7 +24,7 @@ export async function GET() {
       `,
     ]);
 
-    const tables = available[0];
+    const tables = available[0] ?? { categories: false, stockMovements: false, purchases: false, purchaseItems: false };
     const [categories, stockMovements, purchases, purchaseItems] = await Promise.all([
       tables.categories ? prisma.$queryRaw<Array<Record<string, unknown>>>`SELECT * FROM public.tw_categories ORDER BY id` : Promise.resolve([]),
       tables.stockMovements ? prisma.$queryRaw<Array<Record<string, unknown>>>`SELECT * FROM public.tw_stock_movements ORDER BY created_at, id` : Promise.resolve([]),
