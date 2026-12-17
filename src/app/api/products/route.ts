@@ -7,10 +7,11 @@ const asNumber = (value: unknown, fallback = 0) => {
   return Number.isFinite(number) ? number : NaN;
 };
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const includeArchived = new URL(request.url).searchParams.get("includeArchived") === "true";
     const products = await prisma.product.findMany({
-      where: { isActive: { not: false } },
+      where: includeArchived ? undefined : { isActive: { not: false } },
       orderBy: { updatedAt: "desc" },
     });
     return NextResponse.json({
