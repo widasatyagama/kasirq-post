@@ -1,36 +1,69 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-// PUT: Update Produk
-export async function PUT(req: Request, { params }: { params: { id: string } }) {
+type RouteContext = { params: Promise<{ id: string }> };
+
+export async function GET(_request: Request, { params }: RouteContext) {
   try {
-    const id = parseInt(params.id);
-    const body = await req.json();
-    const { sku, name, price, stock } = body;
-
-    const updated = await prisma.product.update({
-      where: { id },
-      data: {
-        sku,
-        name,
-        price: parseFloat(price) || 0,
-        stock: parseInt(stock) || 0,
-      },
-    });
-
-    return NextResponse.json({ success: true, data: updated });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    const { id } = await params;
+    const product = await prisma.product.findUnique({ where: { id } });
+    if (!product) return NextResponse.json({ success: false, error: "Produk tidak ditemukan." }, { status: 404 });
+    return NextResponse.json({ success: true, data: product });
+  } catch (error) {
+    console.error("GET product failed", error);
+    return NextResponse.json({ success: false, error: "Gagal mengambil produk." }, { status: 500 });
   }
 }
 
-// DELETE: Hapus Produk
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: RouteContext) {
   try {
-    const id = parseInt(params.id);
-    await prisma.product.delete({ where: { id } });
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    const { id } = await params;
+    const body = await request.json();
+    if (body.skuCode !== undefined && String(body.skuCode).trim() !== id) {
+      return NextResponse.json({ success: false, error: "SKU produk yang sudah tersimpan tidak boleh diganti melalui edit biasa." }, { status: 409 });
+    }
+    const numeric = (value: unknown, fallback: number) => {
+      if (value === undefined) return fallback;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : NaN;
+    };
+    const current = await prisma.product.findUnique({ where: { id } });
+    if (!current) return NextResponse.json({ success: false, error: "Produk tidak ditemukan." }, { status: 404 });
+    const buyPrice = numeric(body.buyPrice ?? body.costPrice, Number(current.buyPrice ?? 0));
+    const retailPrice = numeric(body.retailPrice ?? body.price, Number(current.retailPrice ?? 0));
+    const wholesalePrice = numeric(body.wholesalePrice, Number(current.wholesalePrice ?? 0));
+    const stock = numeric(body.stock, Number(current.stock ?? 0));
+    if ([buyPrice, retailPrice, wholesalePrice, stock].some((n) => !Number.isFinite(n))) {
+      return NextResponse.json({ success: false, error: "Harga dan stok harus angka nol atau lebih." }, { status: 400 });
+    }
+    const product = await prisma.product.update({
+      where: { id },
+      data: {
+        ...(typeof body.name === "string" && body.name.trim() ? { name: body.name.trim() } : {}),
+        ...(typeof body.category === "string" ? { category: body.category.trim() || "Umum" } : {}),
+        buyPrice, retailPrice, wholesalePrice, stock,
+        ...(typeof body.unit === "string" && body.unit.trim() ? { unit: body.unit.trim() } : {}),
+        updatedAt: new Date(),
+      },
+    });
+    return NextResponse.json({ success: true, data: product });
+  } catch (error) {
+    console.error("PUT product failed", error);
+    return NextResponse.json({ success: false, error: "Gagal memperbarui produk." }, { status: 500 });
+  }
+}
+
+// Keep product history and SKU references intact: deletion is an archive operation.
+export async function DELETE(_request: Request, { params }: RouteContext) {
+  try {
+    const { id } = await params;
+    const product = await prisma.product.update({
+      where: { id },
+      data: { isActive: false, status: "archived", updatedAt: new Date() },
+    });
+    return NextResponse.json({ success: true, data: product, message: "Produk diarsipkan; SKU dan riwayat tetap tersimpan." });
+  } catch (error) {
+    console.error("DELETE product failed", error);
+    return NextResponse.json({ success: false, error: "Produk tidak ditemukan atau gagal diarsipkan." }, { status: 404 });
   }
 }
