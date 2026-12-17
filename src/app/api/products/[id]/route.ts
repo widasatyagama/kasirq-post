@@ -38,7 +38,13 @@ export async function PUT(request: Request, { params }: RouteContext) {
       const buyPrice = numeric(body.buyPrice ?? body.costPrice, Number(current.buyPrice ?? 0));
       const retailPrice = numeric(body.retailPrice ?? body.price, Number(current.retailPrice ?? 0));
       const wholesalePrice = numeric(body.wholesalePrice, Number(current.wholesalePrice ?? 0));
-      const stock = numeric(body.stock, Number(current.stock ?? 0));
+      const currentStock = Number(current.stock ?? 0);
+      const hasStockUpdate = body.stock !== undefined;
+      const expectedStock = numeric(body.expectedStock, NaN);
+      if (hasStockUpdate && (!Number.isFinite(expectedStock) || Math.abs(expectedStock - currentStock) > 0.0001)) {
+        throw new Error("STALE_STOCK");
+      }
+      const stock = hasStockUpdate ? numeric(body.stock, currentStock) : currentStock;
       if ([buyPrice, retailPrice, wholesalePrice, stock].some((value) => !Number.isFinite(value))) {
         throw new Error("INVALID_NUMERIC");
       }
@@ -73,6 +79,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
   } catch (error) {
     if (error instanceof Error && error.message === "NOT_FOUND") return NextResponse.json({ success: false, error: "Produk tidak ditemukan." }, { status: 404 });
     if (error instanceof Error && error.message === "INVALID_NUMERIC") return NextResponse.json({ success: false, error: "Harga dan stok harus angka nol atau lebih." }, { status: 400 });
+    if (error instanceof Error && error.message === "STALE_STOCK") return NextResponse.json({ success: false, error: "Stok telah berubah sejak produk dibuka. Muat ulang data sebelum menyimpan penyesuaian stok." }, { status: 409 });
     console.error("PUT product failed", error);
     return NextResponse.json({ success: false, error: "Gagal memperbarui produk." }, { status: 500 });
   }
