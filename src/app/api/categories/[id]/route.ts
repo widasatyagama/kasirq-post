@@ -1,44 +1,43 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-
+import { getSupabaseClient } from "@/lib/supabase";
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, { params }: RouteContext) {
+  if (process.env.KASIRQ_PREVIEW_READ_ONLY === "true") return NextResponse.json({ success: false, error: "Preview sedang dalam mode hanya-baca." }, { status: 403 });
   try {
     const { id } = await params;
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    if (!name) return NextResponse.json({ error: "Nama kategori wajib diisi." }, { status: 400 });
-    const result = await prisma.$transaction(async (tx) => {
-      const existing = await tx.category.findUnique({ where: { id } });
-      if (!existing) throw new Error("NOT_FOUND");
-      const duplicate = await tx.category.findFirst({ where: { id: { not: id }, name: { equals: name, mode: "insensitive" } } });
-      if (duplicate) throw new Error("DUPLICATE");
-      const category = await tx.category.update({ where: { id }, data: { name } });
-      await tx.product.updateMany({ where: { category: existing.name }, data: { category: name, updatedAt: new Date() } });
-      return category;
-    });
-    return NextResponse.json({ success: true, data: result });
+    if (!name) return NextResponse.json({ success: false, error: "Nama kategori wajib diisi." }, { status: 400 });
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.rpc("kasirq_rename_category", { p_id: id, p_name: name });
+    if (error) {
+      if (error.message.includes("NOT_FOUND")) return NextResponse.json({ success: false, error: "Kategori tidak ditemukan." }, { status: 404 });
+      if (error.message.includes("DUPLICATE")) return NextResponse.json({ success: false, error: "Nama kategori sudah digunakan." }, { status: 409 });
+      if (error.message.includes("INVALID_NAME")) return NextResponse.json({ success: false, error: "Nama kategori wajib diisi." }, { status: 400 });
+      throw error;
+    }
+    return NextResponse.json({ success: true, data });
   } catch (error) {
-    if (error instanceof Error && error.message === "NOT_FOUND") return NextResponse.json({ error: "Kategori tidak ditemukan." }, { status: 404 });
-    if (error instanceof Error && error.message === "DUPLICATE") return NextResponse.json({ error: "Nama kategori sudah digunakan." }, { status: 409 });
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return NextResponse.json({ error: "Nama kategori sudah digunakan." }, { status: 409 });
     console.error("PATCH category failed", error);
-    return NextResponse.json({ error: "Gagal memperbarui kategori." }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Gagal memperbarui kategori." }, { status: 500 });
   }
 }
 
 export async function DELETE(_request: Request, { params }: RouteContext) {
+  if (process.env.KASIRQ_PREVIEW_READ_ONLY === "true") return NextResponse.json({ success: false, error: "Preview sedang dalam mode hanya-baca." }, { status: 403 });
   try {
     const { id } = await params;
-    const category = await prisma.category.findUnique({ where: { id } });
-    if (!category) return NextResponse.json({ error: "Kategori tidak ditemukan." }, { status: 404 });
-    const count = await prisma.product.count({ where: { category: category.name } });
-    if (count > 0) return NextResponse.json({ error: "Kategori masih digunakan produk. Pindahkan produk terlebih dahulu." }, { status: 409 });
-    await prisma.category.delete({ where: { id } });
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.rpc("kasirq_delete_category", { p_id: id });
+    if (error) {
+      if (error.message.includes("NOT_FOUND")) return NextResponse.json({ success: false, error: "Kategori tidak ditemukan." }, { status: 404 });
+      if (error.message.includes("IN_USE")) return NextResponse.json({ success: false, error: "Kategori masih digunakan produk. Pindahkan produk terlebih dahulu." }, { status: 409 });
+      throw error;
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE category failed", error);
-    return NextResponse.json({ error: "Gagal menghapus kategori." }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Gagal menghapus kategori." }, { status: 500 });
   }
 }
