@@ -134,7 +134,8 @@ export default function KodeBarangPage() {
       return;
     }
     const cleanSku = skuCode.trim();
-    const existing = products.some((p) => (p.skuCode || p.skucode)?.toLowerCase() === cleanSku.toLowerCase());
+    const existingProduct = products.find((p) => (p.skuCode || p.skucode)?.toLowerCase() === cleanSku.toLowerCase());
+    const existing = Boolean(existingProduct);
     const payload = {
       skuCode: cleanSku,
       name: name.trim(),
@@ -144,7 +145,15 @@ export default function KodeBarangPage() {
       wholesalePrice: Number(wholesalePrice),
       stock: stock === "" ? 0 : Number(stock),
       unit: unit || "kg",
+      // RPC uses optimistic concurrency for stock edits. Send the stock value
+      // originally loaded for this SKU so ordinary name/price edits don't
+      // fail with STALE_STOCK when expectedStock is omitted.
+      ...(existingProduct ? { expectedStock: Number(existingProduct.stock ?? 0) } : {}),
     };
+    if ([payload.buyPrice, payload.retailPrice, payload.wholesalePrice, payload.stock].some((value) => !Number.isFinite(value) || value < 0)) {
+      alert("Harga dan stok harus berupa angka nol atau lebih.");
+      return;
+    }
     try {
       const response = await fetch(existing ? `/api/products/${encodeURIComponent(cleanSku)}` : "/api/products", {
         method: existing ? "PUT" : "POST",
