@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/supabase";
+import { fetchAllPages } from "@/lib/supabase-pagination";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase.from("tw_finances").select("*").order("created_at", { ascending: false });
-    if (error) throw error;
-    return NextResponse.json({ success: true, data: (data ?? []).map((item: any) => ({ ...item, amount: Number(item.amount ?? 0), sourceType: item.source_type, sourceId: item.source_id })) });
+    const data = await fetchAllPages((from, to) => supabase.from("tw_finances").select("*").order("created_at", { ascending: false }).range(from, to));
+    return NextResponse.json({ success: true, data: data.map((item: any) => ({ ...item, amount: Number(item.amount ?? 0), sourceType: item.source_type, sourceId: item.source_id })) });
   } catch (error) {
     console.error("GET finance failed", error);
     return NextResponse.json({ success: false, error: "Gagal mengambil data keuangan dari database KasirQ." }, { status: 500 });
