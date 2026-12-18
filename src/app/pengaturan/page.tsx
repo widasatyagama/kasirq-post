@@ -540,12 +540,12 @@ export default function PengaturanPage() {
                 <div style={{ color: "#0F172A", fontWeight: 600, fontSize: "0.85rem" }}>{title}</div>
                 <p style={{ color: "#64748B", fontSize: "0.75rem", margin: "4px 0 8px" }}>{description}</p>
                 <button type="button" disabled style={{ width: "100%", padding: "9px", borderRadius: "8px", border: "1px solid #CBD5E1", background: "#F1F5F9", color: "#64748B", fontWeight: 600, cursor: "not-allowed" }}>
-                  Menunggu pengamanan akses pemilik
+                  Menunggu backup dan audit dampak
                 </button>
               </div>
             ))}
             <p style={{ color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: "8px", padding: "10px", fontSize: "0.75rem", marginTop: "12px" }}>
-              Reset belum dapat dijalankan sebelum login khusus pemilik, backup terverifikasi, dan hubungan transaksi antar-modul siap diaudit. Ini mencegah reset satu modul merusak saldo modul lain.
+              Reset belum dapat dijalankan sebelum backup yang dapat dipulihkan terverifikasi dan hubungan transaksi antar-modul siap diaudit. Reset tidak meminta login; penguncian saat ini semata-mata untuk mencegah kerusakan data lintas modul.
             </p>
           </div>
 
