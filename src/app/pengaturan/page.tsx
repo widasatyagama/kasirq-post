@@ -178,7 +178,7 @@ export default function PengaturanPage() {
       addSheet("Inventaris_Stok", [
         ["INVENTARIS STOK AKTIF"],
         ["SKU", "Nama Barang", "Kategori", "Stok", "Harga Beli", "Nilai Stok"],
-        ...activeProducts.map((p: any) => [p.skuCode, p.name, p.category, Number(p.stock ?? 0), Number(p.buyPrice ?? 0), { t: "n", f: `D${activeProducts.indexOf(p) + 3}*E${activeProducts.indexOf(p) + 3}` }]),
+        ...activeProducts.map((p: any, index: number) => [p.skuCode, p.name, p.category, Number(p.stock ?? 0), Number(p.buyPrice ?? 0), { t: "n", f: `D${index + 3}*E${index + 3}` }]),
       ]);
 
       addSheet("Riwayat_Penjualan", [
