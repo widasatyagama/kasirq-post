@@ -401,6 +401,7 @@ export default function KodeBarangPage() {
                   })
                 )}
               </div>
+            </div>
           </div>
         </div>
 
