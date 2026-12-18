@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/supabase";
+import { fetchAllPages } from "@/lib/supabase-pagination";
 type RouteContext = { params: Promise<{ id: string }> };
 const VALID_TYPES = ["IN", "OUT", "ADJUSTMENT"] as const;
 
@@ -12,9 +13,8 @@ export async function GET(_request: Request, { params }: RouteContext) {
     const { data: product, error: productError } = await supabase.from("tw_products").select("skuCode").eq("skuCode", id).maybeSingle();
     if (productError) throw productError;
     if (!product) return NextResponse.json({ success: false, error: "Produk tidak ditemukan." }, { status: 404 });
-    const { data, error } = await supabase.from("tw_stock_movements").select("*").eq("product_id", id).order("created_at", { ascending: false });
-    if (error) throw error;
-    return NextResponse.json({ success: true, movements: data ?? [] });
+    const movements = await fetchAllPages((from, to) => supabase.from("tw_stock_movements").select("*").eq("product_id", id).order("created_at", { ascending: false }).range(from, to));
+    return NextResponse.json({ success: true, movements });
   } catch (error) {
     console.error("GET stock movements failed", error);
     return NextResponse.json({ success: false, error: "Gagal mengambil riwayat stok dari database KasirQ." }, { status: 500 });
