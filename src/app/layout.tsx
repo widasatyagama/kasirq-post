@@ -105,7 +105,7 @@ export default function RootLayout({
         <meta name="theme-color" content="#060911" />
       </head>
       <body>
-        {pathname === "/login" ? children : (
+        {pathname === "/login" || pathname === "/setup" ? children : (
         <div className="tw-dashboard" style={{ display: "flex", position: "relative", minHeight: "100vh", overflowX: "hidden" }}>
           
           {/* SIDEBAR / NAVBAR GLOBAL */}
