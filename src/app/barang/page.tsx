@@ -137,6 +137,20 @@ export default function BarangPage() {
     (p.skuCode || "").toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const categoryOrder = ["Sembako", "Obat - Obatan", "Minuman", "Isi Ulang / Refil", "Snack", "Bumbu Dapur", "Rokok", "Perawatan Tubuh", "Kebersihan Rumah Tangga", "Alat Mandi", "Alat & Perkakas", "Lainnya"];
+  const categoryRank = (value: string) => {
+    const normalized = (value || "Lainnya").trim().toLocaleLowerCase("id-ID");
+    const index = categoryOrder.findIndex((item) => item.toLocaleLowerCase("id-ID") === normalized);
+    return index === -1 ? categoryOrder.length : index;
+  };
+  const sortedFilteredProducts = [...filteredProducts].sort((a, b) => {
+    const categoryDifference = categoryRank(a.category) - categoryRank(b.category);
+    if (categoryDifference !== 0) return categoryDifference;
+    const categoryNameDifference = (a.category || "Lainnya").localeCompare(b.category || "Lainnya", "id");
+    if (categoryNameDifference !== 0) return categoryNameDifference;
+    return (a.name || "").localeCompare(b.name || "", "id", { sensitivity: "base" });
+  });
+
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
       
@@ -214,7 +228,7 @@ export default function BarangPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map((p, idx) => (
+                  sortedFilteredProducts.map((p, idx) => (
                     <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
                       <td style={{ padding: "10px" }}>
                         <span style={{ color: "#0284C7", display: "block", fontSize: "0.8rem", fontWeight: "600" }}>{p.skuCode}</span>
