@@ -98,33 +98,10 @@ export default function KodeBarangPage() {
     setSkuCode(val);
     const found = products.find((p) => (p.skuCode || p.skucode)?.toLowerCase() === val.trim().toLowerCase());
     if (found) {
-      setName(found.name || "");
-      setCategory(found.category || "Sembako");
-      setBuyPrice(found.buyPrice !== undefined ? found.buyPrice : (found.buyprice !== undefined ? found.buyprice : ""));
-      setRetailPrice(found.retailPrice !== undefined ? found.retailPrice : (found.retailprice !== undefined ? found.retailprice : ""));
-      setWholesalePrice(found.wholesalePrice !== undefined ? found.wholesalePrice : (found.wholesaleprice !== undefined ? found.wholesaleprice : ""));
-      setStock(found.stock !== undefined ? found.stock : "");
-      setUnit(found.unit || "kg");
-      setMessage(`ℹ️ SKU "${val}" sudah terdaftar. Mode Update aktif.`);
+      setMessage(`ℹ️ SKU "${val}" sudah terdaftar. Data hanya dapat diedit atau diarsipkan melalui modul Barang.`);
     } else {
       setMessage("");
     }
-  };
-
-  const handleEditRow = (p: any) => {
-    setSkuCode(p.skuCode || p.skucode || "");
-    setName(p.name || "");
-    setCategory(p.category || "Sembako");
-    setBuyPrice(p.buyPrice !== undefined ? p.buyPrice : (p.buyprice !== undefined ? p.buyprice : ""));
-    setRetailPrice(p.retailPrice !== undefined ? p.retailPrice : (p.retailprice !== undefined ? p.retailprice : ""));
-    setWholesalePrice(p.wholesalePrice !== undefined ? p.wholesalePrice : (p.wholesaleprice !== undefined ? p.wholesaleprice : ""));
-    setStock(p.stock !== undefined ? p.stock : "");
-    setUnit(p.unit || "kg");
-    setMessage(`✏️ Mode Edit aktif untuk SKU: ${p.skuCode || p.skucode}`);
-    if (skuInputRef.current) {
-      skuInputRef.current.focus();
-    }
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleSaveSku = async (e: React.FormEvent) => {
@@ -135,7 +112,10 @@ export default function KodeBarangPage() {
     }
     const cleanSku = skuCode.trim();
     const existingProduct = products.find((p) => (p.skuCode || p.skucode)?.toLowerCase() === cleanSku.toLowerCase());
-    const existing = Boolean(existingProduct);
+    if (existingProduct) {
+      alert("SKU sudah terdaftar. Untuk mengedit atau mengarsipkan produk, gunakan modul Barang.");
+      return;
+    }
     const payload = {
       skuCode: cleanSku,
       name: name.trim(),
@@ -145,18 +125,14 @@ export default function KodeBarangPage() {
       wholesalePrice: Number(wholesalePrice),
       stock: stock === "" ? 0 : Number(stock),
       unit: unit || "kg",
-      // RPC uses optimistic concurrency for stock edits. Send the stock value
-      // originally loaded for this SKU so ordinary name/price edits don't
-      // fail with STALE_STOCK when expectedStock is omitted.
-      ...(existingProduct ? { expectedStock: Number(existingProduct.stock ?? 0) } : {}),
     };
     if ([payload.buyPrice, payload.retailPrice, payload.wholesalePrice, payload.stock].some((value) => !Number.isFinite(value) || value < 0)) {
       alert("Harga dan stok harus berupa angka nol atau lebih.");
       return;
     }
     try {
-      const response = await fetch(existing ? `/api/products/${encodeURIComponent(cleanSku)}` : "/api/products", {
-        method: existing ? "PUT" : "POST",
+      const response = await fetch("/api/products", {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
@@ -166,29 +142,12 @@ export default function KodeBarangPage() {
         return;
       }
       await loadProducts();
-      setMessage(existing ? `✓ Master SKU ${cleanSku} berhasil diperbarui!` : `✓ Master SKU ${cleanSku} berhasil diregistrasi!`);
+      setMessage(`✓ Master SKU ${cleanSku} berhasil diregistrasi!`);
       setSkuCode(""); setName(""); setCategory("Sembako"); setBuyPrice(""); setRetailPrice(""); setWholesalePrice(""); setStock(""); setUnit("kg");
       setTimeout(() => setMessage(""), 4000);
       skuInputRef.current?.focus();
     } catch {
       alert("Koneksi gagal. SKU belum dipastikan tersimpan.");
-    }
-  };
-
-  const handleDeleteProduct = async (sku: string) => {
-    if (!confirm(`Produk SKU "${sku}" akan diarsipkan. SKU dan riwayat transaksi tetap dipertahankan. Lanjutkan?`)) return;
-    try {
-      const response = await fetch(`/api/products/${encodeURIComponent(sku)}`, { method: "DELETE" });
-      const result = await response.json();
-      if (!response.ok || !result.success) {
-        alert(result.error || "Gagal mengarsipkan produk.");
-        return;
-      }
-      await loadProducts();
-      setMessage(`Produk SKU ${sku} berhasil diarsipkan.`);
-      setTimeout(() => setMessage(""), 4000);
-    } catch {
-      alert("Koneksi gagal. Produk belum diubah.");
     }
   };
 
@@ -412,13 +371,13 @@ export default function KodeBarangPage() {
                   <th style={{ padding: "10px", fontWeight: "600" }}>Stok / Satuan</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Retail</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Grosir</th>
-                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Aksi</th>
+                  
                 </tr>
               </thead>
               <tbody>
                 {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ padding: "40px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
+                    <td colSpan={6} style={{ padding: "40px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
                       Belum ada master SKU terdaftar.
                     </td>
                   </tr>
@@ -438,22 +397,6 @@ export default function KodeBarangPage() {
                         </td>
                         <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {(retailVal || 0).toLocaleString("id-ID")}</td>
                         <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {(wholesaleVal || 0).toLocaleString("id-ID")}</td>
-                        <td style={{ padding: "10px", textAlign: "center", display: "flex", justifyContent: "center", gap: "6px" }}>
-                          <button
-                            type="button"
-                            onClick={() => handleEditRow(p)}
-                            style={{ padding: "4px 10px", background: "#0284C7", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProduct(codeVal)}
-                            style={{ padding: "4px 10px", background: "#DC2626", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
-                          >
-                            Hapus
-                          </button>
-                        </td>
                       </tr>
                     );
                   })
