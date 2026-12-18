@@ -39,9 +39,12 @@ export default function LoginPage() {
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#F1F5F9" }}>
       <form onSubmit={submit} style={{ width: "100%", maxWidth: 400, background: "#fff", border: "1px solid #E2E8F0", borderRadius: 16, padding: 28, boxShadow: "0 12px 36px rgba(15,23,42,.08)" }}>
-        <h1 aria-label="KasirQ" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-1.2px", marginBottom: 26 }}>
-          <span style={{ color: "#0F172A" }}>Kasir</span><span style={{ color: "#16A34A" }}>Q</span>
-        </h1>
+        <div style={{ textAlign: "center", marginBottom: 26 }}>
+          <h1 aria-label="KasirQ" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-1.2px", marginBottom: 4 }}>
+            <span style={{ color: "#0F172A" }}>Kasir</span><span style={{ color: "#16A34A" }}>Q</span>
+          </h1>
+          <p style={{ color: "#64748B", fontSize: 12, margin: 0 }}>KasirQ adalah by HecaCore</p>
+        </div>
         {setupRequired && <p role="alert" style={{ color: "#92400E", fontSize: 13, marginBottom: 12 }}>Password owner belum dikonfigurasi di environment server.</p>}
         <label htmlFor="ownerId" style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "#334155" }}>ID Pemilik</label>
         <input id="ownerId" value={ownerId} onChange={e => setOwnerId(e.target.value)} autoComplete="username" required style={{ width: "100%", padding: 12, border: "1px solid #CBD5E1", borderRadius: 8, marginBottom: 16, boxSizing: "border-box" }} />
