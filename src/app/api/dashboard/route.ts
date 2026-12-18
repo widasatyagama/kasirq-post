@@ -1,33 +1,24 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { getSupabaseClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/**
- * Dashboard catalog is read from the same Supabase project as /api/products.
- * Sales and debts remain Prisma-backed until the PostgreSQL connection/schema
- * is aligned. Partial failures are reported explicitly; stale browser cache
- * is never substituted for current database values.
- */
 export async function GET() {
-  const [productResult, salesResult, debtResult] = await Promise.allSettled([
-    getSupabaseClient()
-      .from("tw_products")
-      .select("*")
-      .order("updated_at", { ascending: false }),
-    prisma.sale.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.debt.findMany({ orderBy: { createdAt: "desc" } }),
-  ]);
+  try {
+    const supabase = getSupabaseClient();
+    const [productResult, salesResult, debtResult] = await Promise.all([
+      supabase.from("tw_products").select("*").order("updated_at", { ascending: false }),
+      supabase.from("tw_sales_history").select("*").order("created_at", { ascending: false }),
+      supabase.from("tw_debts").select("*").order("created_at", { ascending: false }),
+    ]);
 
-  const errors: Record<string, string> = {};
-  let products: any[] = [];
-  let sales: any[] = [];
-  let debts: any[] = [];
+    const errors: Record<string, string> = {};
+    if (productResult.error) errors.products = "Katalog produk belum dapat dibaca.";
+    if (salesResult.error) errors.sales = "Data penjualan belum dapat dibaca.";
+    if (debtResult.error) errors.debts = "Data piutang belum dapat dibaca.";
 
-  if (productResult.status === "fulfilled" && !productResult.value.error) {
-    products = (productResult.value.data ?? []).map((p: any) => ({
+    const products = (productResult.data ?? []).map((p: any) => ({
       id: p.skuCode,
       skuCode: p.skuCode,
       sku: p.skuCode,
@@ -42,57 +33,47 @@ export async function GET() {
       status: p.status ?? "active",
       updated_at: p.updated_at,
     }));
-  } else {
-    errors.products = productResult.status === "rejected"
-      ? "Katalog produk tidak dapat dihubungkan ke database."
-      : "Database menolak permintaan katalog produk.";
-  }
 
-  if (salesResult.status === "fulfilled") {
-    sales = salesResult.value.map((s) => ({
+    const sales = (salesResult.data ?? []).map((s: any) => ({
       ...s,
-      customer_name: s.customerName,
-      customerName: s.customerName,
+      customer_name: s.customername,
+      customerName: s.customername,
+      paymentMethod: s.paymentmethod,
       total: Number(s.total ?? 0),
       pay: Number(s.pay ?? 0),
+      change: Number(s.change ?? 0),
       status: s.status ?? "Tunai",
     }));
-  } else {
-    errors.sales = "Data penjualan belum dapat dibaca dari koneksi transaksi.";
-  }
 
-  if (debtResult.status === "fulfilled") {
-    debts = debtResult.value.map((d) => {
+    const debts = (debtResult.data ?? []).map((d: any) => {
       const amount = Number(d.amount ?? 0);
-      const paidamount = Number(d.paidAmount ?? 0);
-      const remainingamount = d.remainingAmount == null
+      const paidamount = Number(d.paidamount ?? 0);
+      const remainingamount = d.remainingamount == null
         ? Math.max(0, amount - paidamount)
-        : Math.max(0, Number(d.remainingAmount));
+        : Math.max(0, Number(d.remainingamount));
       return {
         ...d,
-        trxid: d.trxId,
-        customername: d.customerName,
-        amount,
+        trxid: d.trxid,
+        customername: d.customername,
         paidamount,
+        amount,
         remainingamount,
         remainingAmount: remainingamount,
       };
     });
-  } else {
-    errors.debts = "Data piutang belum dapat dibaca dari koneksi transaksi.";
-  }
 
-  if (errors.products) {
-    return NextResponse.json(
-      { success: false, error: errors.products, data: { products, sales, debts }, errors },
-      { status: 503 }
-    );
-  }
+    if (errors.products) {
+      return NextResponse.json({ success: false, error: errors.products, data: { products, sales, debts }, errors }, { status: 503 });
+    }
 
-  return NextResponse.json({
-    success: true,
-    partial: Object.keys(errors).length > 0,
-    data: { products, sales, debts },
-    errors,
-  });
+    return NextResponse.json({
+      success: true,
+      partial: Object.keys(errors).length > 0,
+      data: { products, sales, debts },
+      errors,
+    });
+  } catch (error) {
+    console.error("GET dashboard failed", error);
+    return NextResponse.json({ success: false, error: "Dashboard gagal mengambil data dari database KasirQ." }, { status: 500 });
+  }
 }
