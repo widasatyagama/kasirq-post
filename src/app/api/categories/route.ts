@@ -1,36 +1,46 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getSupabaseClient } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const [categories, productGroups] = await Promise.all([
-      prisma.category.findMany({ orderBy: { name: "asc" } }),
-      prisma.product.groupBy({ by: ["category"], where: { category: { not: null }, isActive: { not: false } }, _count: { _all: true } }),
+    const supabase = getSupabaseClient();
+    const [categoryResult, productResult] = await Promise.all([
+      supabase.from("tw_categories").select("*").order("name", { ascending: true }),
+      supabase.from("tw_products").select("category").eq("isactive", true),
     ]);
-    const counts = new Map(productGroups.map((item) => [item.category ?? "", item._count._all]));
-    return NextResponse.json({
-      success: true,
-      data: categories.map((category) => ({ ...category, productCount: counts.get(category.name) ?? 0 })),
-    });
+    if (categoryResult.error) throw categoryResult.error;
+    if (productResult.error) throw productResult.error;
+    const counts = new Map<string, number>();
+    for (const product of productResult.data ?? []) {
+      const name = String(product.category ?? "");
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return NextResponse.json({ success: true, data: (categoryResult.data ?? []).map((category: any) => ({ ...category, productCount: counts.get(category.name) ?? 0 })) });
   } catch (error) {
     console.error("GET categories failed", error);
-    return NextResponse.json({ success: false, error: "Gagal mengambil kategori." }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Gagal mengambil kategori dari database KasirQ." }, { status: 500 });
   }
 }
 
 export async function POST(request: Request) {
+  if (process.env.KASIRQ_PREVIEW_READ_ONLY === "true") return NextResponse.json({ success: false, error: "Preview sedang dalam mode hanya-baca." }, { status: 403 });
   try {
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name) return NextResponse.json({ success: false, error: "Nama kategori wajib diisi." }, { status: 400 });
-    const existing = await prisma.category.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
+    const supabase = getSupabaseClient();
+    const { data: existing, error: findError } = await supabase.from("tw_categories").select("*").ilike("name", name).limit(1).maybeSingle();
+    if (findError) throw findError;
     if (existing) return NextResponse.json({ success: true, data: existing, existing: true });
-    const category = await prisma.category.create({ data: { id: crypto.randomUUID(), name } });
-    return NextResponse.json({ success: true, data: category }, { status: 201 });
-  } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
-      return NextResponse.json({ success: false, error: "Kategori sudah tersedia." }, { status: 409 });
+    const { data, error } = await supabase.from("tw_categories").insert({ id: crypto.randomUUID(), name }).select("*").single();
+    if (error) {
+      if (error.code === "23505") return NextResponse.json({ success: false, error: "Kategori sudah tersedia." }, { status: 409 });
+      throw error;
     }
+    return NextResponse.json({ success: true, data }, { status: 201 });
+  } catch (error) {
     console.error("POST categories failed", error);
     return NextResponse.json({ success: false, error: "Gagal menyimpan kategori." }, { status: 500 });
   }
