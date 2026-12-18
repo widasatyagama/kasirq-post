@@ -24,7 +24,8 @@ export async function POST(request: Request) {
     const body = await request.json();
     const rawItems = Array.isArray(body.items) ? body.items : [{ skuCode: body.skuCode ?? body.productId, quantity: body.quantity ?? body.qtyToAdd, unitCost: body.unitCost }];
     if (!rawItems.length) return NextResponse.json({ success: false, error: "Item barang masuk wajib diisi." }, { status: 400 });
-    const items = rawItems.map((item: Record<string, unknown>) => ({
+    type PurchaseInputItem = { skuCode: string; quantity: number; unitCost: number | null };
+    const items: PurchaseInputItem[] = rawItems.map((item: Record<string, unknown>): PurchaseInputItem => ({
       skuCode: String(item.skuCode ?? item.productId ?? "").trim(),
       quantity: Number(item.quantity ?? item.qty ?? item.qtyToAdd),
       unitCost: item.unitCost === undefined || item.unitCost === null || item.unitCost === "" ? null : Number(item.unitCost),
