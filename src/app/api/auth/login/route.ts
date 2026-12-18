@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createOwnerSession, verifyOwnerPassword } from "@/lib/owner-auth";
+export async function GET() {
+ const configured = Boolean(process.env.KASIRQ_OWNER_PASSWORD && process.env.KASIRQ_SESSION_SECRET);
+ return NextResponse.json({ configured }, { headers: { "Cache-Control": "no-store" } });
+}
 export async function POST(request: NextRequest) {
  try {
   if(request.headers.get("origin")!==request.nextUrl.origin) return NextResponse.json({success:false,error:"Permintaan login tidak valid."},{status:403});
