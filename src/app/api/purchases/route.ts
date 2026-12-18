@@ -38,7 +38,6 @@ export async function POST(request: Request) {
       p_payload: {
         invoiceNumber: typeof body.invoiceNumber === "string" ? body.invoiceNumber.trim() : "",
         supplierId: typeof body.supplierId === "string" ? body.supplierId : null,
-        total: body.total === undefined ? null : Number(body.total),
         items,
       },
     });
