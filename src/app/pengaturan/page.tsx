@@ -124,151 +124,131 @@ export default function PengaturanPage() {
     }
   };
 
-  // FITUR EXPORT TO EXCEL MULTI-SHEET DENGAN FORMULA TERINTEGRASI
-  const handleExportExcel = () => {
+  // Export always reads the current database backup; localStorage is not an authoritative source.
+  const handleExportExcel = async () => {
     try {
+      const response = await fetch("/api/system/backup", { cache: "no-store" });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || "Data database gagal dimuat untuk export.");
+      }
+      const backup = await response.json();
+      if (backup?.format !== "kasirq-database-backup" || !backup?.data) {
+        throw new Error("Format backup database tidak dikenali. Export dibatalkan.");
+      }
+
+      const data = backup.data;
+      const products = Array.isArray(data.products) ? data.products : [];
+      const sales = Array.isArray(data.sales) ? data.sales : [];
+      const debts = Array.isArray(data.debts) ? data.debts : [];
+      const finances = Array.isArray(data.finances) ? data.finances : [];
+      const customers = Array.isArray(data.customers) ? data.customers : [];
+      const suppliers = Array.isArray(data.suppliers) ? data.suppliers : [];
+      const categories = Array.isArray(data.categories) ? data.categories : [];
+      const stockMovements = Array.isArray(data.stockMovements) ? data.stockMovements : [];
+      const purchases = Array.isArray(data.purchases) ? data.purchases : [];
+      const purchaseItems = Array.isArray(data.purchaseItems) ? data.purchaseItems : [];
+      const activeProducts = products.filter((product: any) => product.isactive !== false && String(product.status ?? "").toLowerCase() !== "archived");
+
       const workbook = XLSX.utils.book_new();
+      const addSheet = (name: string, rows: any[][]) => XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), name);
+      const lastRow = "1048576";
 
-      // 1. Sheet Ringkasan Eksekutif & Formula
-      const summaryData = [
+      addSheet("Ringkasan_Dashboard", [
         ["LAPORAN RINGKASAN EKSEKUTIF - " + storeName],
-        ["Tanggal Ekspor:", new Date().toLocaleDateString("id-ID")],
+        ["Waktu ekspor database:", backup.createdAt],
+        ["Sumber data:", "Supabase KasirQ - backup langsung"],
         [],
-        ["Keterangan Metrik", "Nilai / Formula Excel"],
-        ["Total Item Master SKU", { t: "n", f: "COUNTA(Master_SKU!A3:A1000)" }],
-        ["Total Jenis Produk Aktif", { t: "n", f: "COUNTA(Inventaris_Stok!A3:A1000)" }],
-        ["Total Akumulasi Omset", { t: "n", f: "SUM(Riwayat_Penjualan!C3:C1000)" }],
-        ["Total Arus Kas Masuk", { t: "n", f: 'SUMIF(Arus_Keuangan!C3:C1000, "IN", Arus_Keuangan!D3:D1000)' }],
-        ["Total Arus Kas Keluar", { t: "n", f: 'SUMIF(Arus_Keuangan!C3:C1000, "OUT", Arus_Keuangan!D3:D1000)' }],
-        ["Total Piutang Belum Lunas", { t: "n", f: 'SUM(Piutang_Pelanggan!E3:E1000)' }],
-      ];
-      const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
-      XLSX.utils.book_append_sheet(workbook, wsSummary, "Ringkasan_Dashboard");
+        ["Keterangan Metrik", "Nilai"],
+        ["Total Master SKU", { t: "n", f: `COUNTA(Master_SKU!A3:A${lastRow})` }],
+        ["Total Produk Aktif", { t: "n", f: `COUNTA(Inventaris_Stok!A3:A${lastRow})` }],
+        ["Omzet Penjualan (tidak termasuk batal)", { t: "n", f: `SUMIFS(Riwayat_Penjualan!E3:E${lastRow},Riwayat_Penjualan!H3:H${lastRow},"<>CANCELLED")` }],
+        ["Total Arus Kas Masuk", { t: "n", f: `SUMIF(Arus_Keuangan!C3:C${lastRow},"Masuk",Arus_Keuangan!E3:E${lastRow})` }],
+        ["Total Arus Kas Keluar", { t: "n", f: `SUMIF(Arus_Keuangan!C3:C${lastRow},"Keluar",Arus_Keuangan!E3:E${lastRow})` }],
+        ["Total Nilai Stok (Harga Beli × Stok)", { t: "n", f: `SUM(Inventaris_Stok!F3:F${lastRow})` }],
+        ["Total Sisa Piutang Aktif", { t: "n", f: `SUMIF(Piutang_Pelanggan!G3:G${lastRow},"<>Dibatalkan",Piutang_Pelanggan!F3:F${lastRow})` }],
+      ]);
 
-      // 2. Sheet Master SKU
-      const rawSku = JSON.parse(localStorage.getItem("tw_master_sku") || "[]");
-      const skuData = [
-        ["DATABASE MASTER KODE BARANG (SKU)"],
-        ["ID", "Kode SKU", "Nama Barang", "Kategori", "Supplier", "Harga Modal", "Harga Jual", "Margin Keuntungan (Rp)"],
-        ...rawSku.map((s: any, idx: number) => [
-          s.id,
-          s.skuCode,
-          s.name,
-          s.category,
-          s.supplier,
-          s.buyPrice,
-          s.sellPrice,
-          { t: "n", f: `G${idx + 3}-F${idx + 3}` },
-        ]),
-      ];
-      const wsSku = XLSX.utils.aoa_to_sheet(skuData);
-      XLSX.utils.book_append_sheet(workbook, wsSku, "Master_SKU");
+      addSheet("Master_SKU", [
+        ["MASTER SKU"],
+        ["SKU", "Nama Barang", "Kategori", "Harga Beli", "Harga Retail", "Harga Grosir", "Satuan", "Status", "Aktif"],
+        ...products.map((p: any) => [p.skuCode, p.name, p.category, p.buyPrice, p.retailPrice, p.wholesalePrice, p.unit, p.status, p.isactive !== false ? "Ya" : "Tidak"]),
+      ]);
 
-      // 3. Sheet Inventaris Stok
-      const rawProducts = JSON.parse(localStorage.getItem("tw_products") || "[]");
-      const productData = [
-        ["MONITORING INVENTARIS STOK PRODUK"],
-        ["ID", "Kode SKU", "Nama Barang", "Kategori", "Harga Modal", "Harga Jual", "Stok Tersedia", "Status Kritis Stok"],
-        ...rawProducts.map((p: any, idx: number) => [
-          p.id,
-          p.skuCode || p.skucode,
-          p.name,
-          p.category,
-          p.buyPrice || p.buyprice,
-          p.retailPrice || p.retailprice,
-          p.stock,
-          { t: "s", f: `IF(G${idx + 3}<=5, "STOK MENIPIS", "AMAN")` },
-        ]),
-      ];
-      const wsProducts = XLSX.utils.aoa_to_sheet(productData);
-      XLSX.utils.book_append_sheet(workbook, wsProducts, "Inventaris_Stok");
+      addSheet("Inventaris_Stok", [
+        ["INVENTARIS STOK AKTIF"],
+        ["SKU", "Nama Barang", "Kategori", "Stok", "Harga Beli", "Nilai Stok"],
+        ...activeProducts.map((p: any) => [p.skuCode, p.name, p.category, Number(p.stock ?? 0), Number(p.buyPrice ?? 0), { t: "n", f: `D${activeProducts.indexOf(p) + 3}*E${activeProducts.indexOf(p) + 3}` }]),
+      ]);
 
-      // 4. Sheet Riwayat Penjualan
-      const rawSales = JSON.parse(localStorage.getItem("tw_sales_history") || "[]");
-      const salesFlatRows: any[] = [
-        ["LAPORAN RIWAYAT TRANSAKSI PENJUALAN KASIR"],
-        ["ID Transaksi", "Tanggal", "Nama Barang Terjual", "Qty", "Harga Satuan", "Subtotal Baris", "Total Belanja Nota", "Tunai", "Kembalian"],
-      ];
-      rawSales.forEach((s: any) => {
-        if (s.items && s.items.length > 0) {
-          s.items.forEach((it: any, i: number) => {
-            salesFlatRows.push([
-              i === 0 ? s.id : "",
-              i === 0 ? s.date : "",
-              it.name,
-              it.qty,
-              it.sellPrice,
-              { t: "n", f: `D${salesFlatRows.length + 1}*E${salesFlatRows.length + 1}` },
-              i === 0 ? (s.total_amount || s.total) : "",
-              i === 0 ? s.pay : "",
-              i === 0 ? s.change : "",
-            ]);
-          });
-        }
-      });
-      const wsSales = XLSX.utils.aoa_to_sheet(salesFlatRows);
-      XLSX.utils.book_append_sheet(workbook, wsSales, "Riwayat_Penjualan");
+      addSheet("Riwayat_Penjualan", [
+        ["RIWAYAT PENJUALAN"],
+        ["ID Transaksi", "Tanggal", "Pelanggan", "Metode Pembayaran", "Total", "Dibayar Awal", "Kembalian", "Status"],
+        ...sales.map((s: any) => [s.id, s.date, s.customername, s.paymentmethod, Number(s.total ?? 0), Number(s.pay ?? 0), Number(s.change ?? 0), s.status]),
+      ]);
 
-      // 5. Sheet Piutang / Bon Pelanggan
-      const rawDebts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
-      const debtData = [
-        ["REKAPITULASI PIUTANG & BON PELANGGAN"],
-        ["ID Trx", "Tanggal Bon", "Nama Pelanggan", "Total Bon", "Sisa Piutang", "Status"],
-        ...rawDebts.map((d: any) => [
-          d.trxId || d.id,
-          d.date,
-          d.customerName,
-          d.amount,
-          d.remainingAmount,
-          d.status,
-        ]),
-      ];
-      const wsDebts = XLSX.utils.aoa_to_sheet(debtData);
-      XLSX.utils.book_append_sheet(workbook, wsDebts, "Piutang_Pelanggan");
+      addSheet("Detail_Item_Penjualan", [
+        ["DETAIL ITEM PENJUALAN"],
+        ["ID Transaksi", "SKU", "Nama Barang", "Qty", "Harga Jual", "Harga Modal Snapshot", "Subtotal"],
+        ...sales.flatMap((s: any) => (Array.isArray(s.items) ? s.items : []).map((item: any) => [
+          s.id, item.skuCode ?? item.productId ?? item.id, item.name, Number(item.qty ?? item.quantity ?? 0),
+          Number(item.sellPrice ?? item.price ?? 0), Number(item.buyPrice ?? 0), Number(item.subtotal ?? 0),
+        ])),
+      ]);
 
-      // 6. Sheet Arus Keuangan
-      const rawFin = JSON.parse(
-        localStorage.getItem("tw_financials") ||
-        localStorage.getItem("kasirq_keuangan") ||
-        localStorage.getItem("tw_cash_flow") || "[]"
-      );
-      const finData = [
-        ["BUKU BESAR ARUS KEUANGAN KAS MASUK & KELUAR"],
-        ["ID", "Tanggal", "Keterangan Transaksi", "Tipe (IN/OUT)", "Nominal (Rp)"],
-        ...rawFin.map((f: any) => [
-          f.id,
-          f.date,
-          f.description || f.category,
-          f.type === "income" ? "IN" : "OUT",
-          f.amount,
-        ]),
-      ];
-      const wsFin = XLSX.utils.aoa_to_sheet(finData);
-      XLSX.utils.book_append_sheet(workbook, wsFin, "Arus_Keuangan");
+      addSheet("Piutang_Pelanggan", [
+        ["PIUTANG PELANGGAN"],
+        ["ID Piutang", "ID Transaksi", "Nama Pelanggan", "Total Piutang", "Sudah Dibayar", "Sisa Piutang", "Status"],
+        ...debts.map((d: any) => [d.id, d.trxid, d.customername, Number(d.amount ?? 0), Number(d.paidamount ?? 0), Number(d.remainingamount ?? 0), d.status]),
+      ]);
 
-      // 7. Sheet Supplier
-      const rawSuppliers = JSON.parse(localStorage.getItem("tw_suppliers") || "[]");
-      const supplierData = [
-        ["DAFTAR MASTER SUPPLIER"],
-        ["ID", "Nama Supplier", "Kontak", "Alamat"],
-        ...rawSuppliers.map((sup: any) => [
-          sup.id,
-          sup.name,
-          sup.phone || sup.contact || "-",
-          sup.address || "-",
-        ]),
-      ];
-      const wsSuppliers = XLSX.utils.aoa_to_sheet(supplierData);
-      XLSX.utils.book_append_sheet(workbook, wsSuppliers, "Supplier");
+      addSheet("Arus_Keuangan", [
+        ["BUKU BESAR ARUS KEUANGAN"],
+        ["ID", "Tanggal", "Jenis", "Kategori", "Nominal", "Keterangan", "Sumber Modul", "ID Sumber"],
+        ...finances.map((f: any) => [f.id, f.date, f.type, f.category, Number(f.amount ?? 0), f.description, f.source_type, f.source_id]),
+      ]);
 
-      // Export dan Unduh Berkas Excel (.xlsx)
+      addSheet("Pembelian", [
+        ["RIWAYAT PEMBELIAN"],
+        ["ID Pembelian", "Nomor Invoice", "Supplier ID", "Subtotal Item", "Total", "Status", "Tanggal"],
+        ...purchases.map((p: any) => [p.id, p.invoice_number, p.supplier_id, Number(p.subtotal ?? 0), Number(p.total ?? 0), p.status, p.created_at]),
+      ]);
+
+      addSheet("Detail_Pembelian", [
+        ["DETAIL ITEM PEMBELIAN"],
+        ["ID Item", "ID Pembelian", "SKU", "Qty", "Harga Modal", "Subtotal"],
+        ...purchaseItems.map((item: any) => [item.id, item.purchase_id, item.product_id, Number(item.quantity ?? 0), Number(item.unit_cost ?? 0), Number(item.subtotal ?? 0)]),
+      ]);
+
+      addSheet("Mutasi_Stok", [
+        ["RIWAYAT MUTASI STOK"],
+        ["ID Mutasi", "SKU", "Jenis", "Jumlah (+/-)", "Sumber", "ID Sumber", "Catatan", "Tanggal"],
+        ...stockMovements.map((m: any) => [m.id, m.product_id, m.type, Number(m.quantity ?? 0), m.source_type, m.source_id, m.note, m.created_at]),
+      ]);
+
+      addSheet("Pelanggan", [
+        ["DATA PELANGGAN"],
+        ["ID", "Nama", "Telepon", "Alamat", "Dibuat"],
+        ...customers.map((c: any) => [c.id, c.name, c.phone, c.address, c.created_at]),
+      ]);
+
+      addSheet("Supplier", [
+        ["DATA SUPPLIER"],
+        ["ID", "Nama", "Kontak", "Telepon", "Alamat", "Dibuat"],
+        ...suppliers.map((s: any) => [s.id, s.name, s.contact, s.phone, s.address, s.created_at]),
+      ]);
+
+      addSheet("Kategori", [
+        ["DATA KATEGORI"],
+        ["ID", "Nama Kategori", "Dibuat", "Diperbarui"],
+        ...categories.map((c: any) => [c.id, c.name, c.created_at, c.updated_at]),
+      ]);
+
       XLSX.writeFile(workbook, `Laporan_Database_KasirQ_${Date.now()}.xlsx`);
-
-      setMessage("Berhasil! File Excel multi-sheet berformula berhasil diunduh.");
-      setTimeout(() => setMessage(""), 4000);
+      setMessage("Export Excel berhasil dibuat dari data database terbaru.");
     } catch (error) {
-      console.error(error);
-      alert("Gagal melakukan export database ke Excel.");
+      console.error("KasirQ Excel export failed", error);
+      setMessage(error instanceof Error ? error.message : "Gagal melakukan export database ke Excel.");
     }
   };
 
