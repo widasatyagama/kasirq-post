@@ -1,90 +1,46 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getSupabaseClient } from "@/lib/supabase";
 
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
-    const sale = await prisma.sale.findUnique({ where: { id } });
-    if (!sale) return NextResponse.json({ error: "Transaksi tidak ditemukan." }, { status: 404 });
-    return NextResponse.json({ sale });
+    const supabase = getSupabaseClient();
+    const { data: sale, error } = await supabase.from("tw_sales_history").select("*").eq("id", id).maybeSingle();
+    if (error) throw error;
+    if (!sale) return NextResponse.json({ success: false, error: "Transaksi tidak ditemukan." }, { status: 404 });
+    return NextResponse.json({ success: true, sale });
   } catch (error) {
     console.error("GET sale detail failed", error);
-    return NextResponse.json({ error: "Gagal mengambil detail transaksi." }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Gagal mengambil detail transaksi." }, { status: 500 });
   }
 }
 
 export async function PATCH(request: Request, { params }: RouteContext) {
+  if (process.env.KASIRQ_PREVIEW_READ_ONLY === "true") {
+    return NextResponse.json({ success: false, error: "Preview sedang dalam mode hanya-baca." }, { status: 403 });
+  }
   try {
     const { id } = await params;
     const body = await request.json();
     if (body.status !== "CANCELLED") {
-      return NextResponse.json({ error: "Status yang diizinkan hanya CANCELLED." }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Status yang diizinkan hanya CANCELLED." }, { status: 400 });
     }
-
-    const result = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "tw_sales_history" WHERE "id" = ${id} FOR UPDATE`;
-      const sale = await tx.sale.findUnique({ where: { id } });
-      if (!sale) throw new Error("NOT_FOUND");
-      if (sale.status === "CANCELLED") throw new Error("ALREADY_CANCELLED");
-      const items = Array.isArray(sale.items) ? sale.items as Array<Record<string, unknown>> : [];
-      for (const item of items) {
-        const skuCode = String(item.skuCode ?? item.productId ?? item.id ?? "");
-        const quantity = Number(item.qty ?? item.quantity ?? 0);
-        if (!skuCode || !Number.isFinite(quantity) || quantity <= 0) throw new Error("INVALID_HISTORY");
-        await tx.product.update({
-          where: { id: skuCode },
-          data: { stock: { increment: quantity }, updatedAt: new Date() },
-        });
-        await tx.stockMovement.create({
-          data: {
-            id: crypto.randomUUID(),
-            productId: skuCode,
-            type: "IN",
-            quantity,
-            note: `Pembatalan penjualan ${sale.id}`,
-            sourceType: "SALE_REVERSAL",
-            sourceId: sale.id,
-          },
-        });
-      }
-
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "tw_debts" WHERE "trxid" = ${sale.id} FOR UPDATE`;
-      const debt = await tx.debt.findFirst({ where: { trxId: sale.id } });
-      const isLegacyDebtSale = sale.paymentMethod === "Piutang" || sale.status === "Bon";
-      const paidToReverse = debt
-        ? Number(debt.paidAmount ?? 0)
-        : isLegacyDebtSale ? Number(sale.pay ?? 0) : Number(sale.total ?? 0);
-      if (debt) {
-        await tx.debt.update({
-          where: { id: debt.id },
-          data: { status: "Dibatalkan", remainingAmount: 0 },
-        });
-      }
-      if (paidToReverse > 0) {
-        await tx.finance.create({
-          data: {
-            id: `REV-${crypto.randomUUID()}`,
-            date: new Date().toISOString(),
-            type: "Keluar",
-            category: "Pembatalan Penjualan",
-            amount: paidToReverse,
-            description: `Pengembalian pembayaran transaksi ${sale.id}`,
-            sourceType: "SALE_REVERSAL",
-            sourceId: sale.id,
-          },
-        });
-      }
-      return tx.sale.update({ where: { id }, data: { status: "CANCELLED" } });
-    });
-
-    return NextResponse.json({ success: true, data: result });
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.rpc("kasirq_cancel_sale", { p_sale_id: id });
+    if (error) {
+      const message = error.message ?? "";
+      if (message.includes("NOT_FOUND")) return NextResponse.json({ success: false, error: "Transaksi tidak ditemukan." }, { status: 404 });
+      if (message.includes("ALREADY_CANCELLED")) return NextResponse.json({ success: false, error: "Transaksi sudah dibatalkan." }, { status: 409 });
+      if (message.includes("INVALID_HISTORY")) return NextResponse.json({ success: false, error: "Detail item transaksi tidak lengkap; stok tidak diubah." }, { status: 409 });
+      throw error;
+    }
+    return NextResponse.json({ success: true, data });
   } catch (error) {
-    if (error instanceof Error && error.message === "NOT_FOUND") return NextResponse.json({ error: "Transaksi tidak ditemukan." }, { status: 404 });
-    if (error instanceof Error && error.message === "ALREADY_CANCELLED") return NextResponse.json({ error: "Transaksi sudah dibatalkan." }, { status: 409 });
-    if (error instanceof Error && error.message === "INVALID_HISTORY") return NextResponse.json({ error: "Detail item transaksi lama tidak lengkap; stok tidak diubah." }, { status: 409 });
     console.error("PATCH sale cancellation failed", error);
-    return NextResponse.json({ error: "Pembatalan gagal. Stok dan buku keuangan tidak diubah." }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Pembatalan gagal. Stok dan buku keuangan tidak diubah." }, { status: 500 });
   }
 }
