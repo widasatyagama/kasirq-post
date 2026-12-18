@@ -102,6 +102,28 @@ export default function PengaturanPage() {
     setTimeout(() => setMessage(""), 3000);
   };
 
+  const handleDownloadDatabaseBackup = async () => {
+    try {
+      const response = await fetch("/api/system/backup", { cache: "no-store" });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || "Backup database gagal dibuat.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `kasirq-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setMessage("Backup database berhasil diunduh.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Backup database gagal.");
+    }
+  };
+
   // FITUR EXPORT TO EXCEL MULTI-SHEET DENGAN FORMULA TERINTEGRASI
   const handleExportExcel = () => {
     try {
@@ -500,6 +522,23 @@ export default function PengaturanPage() {
             <p style={{ fontSize: "0.8rem", color: "#64748B", fontWeight: "500", marginBottom: "16px" }}>
               Unduh database toko Anda dalam berkas spreadsheet multi-sheet.
             </p>
+            <button
+              onClick={handleDownloadDatabaseBackup}
+              style={{
+                width: "100%",
+                background: "#0F172A",
+                color: "#ffffff",
+                padding: "12px",
+                borderRadius: "8px",
+                border: "none",
+                fontWeight: "600",
+                fontSize: "0.85rem",
+                cursor: "pointer",
+                marginBottom: "10px",
+              }}
+            >
+              Backup Database Lengkap (.json)
+            </button>
             <button
               onClick={handleExportExcel}
               style={{
