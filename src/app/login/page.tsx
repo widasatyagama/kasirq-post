@@ -83,7 +83,7 @@ export default function LoginPage() {
             <label htmlFor="ownerId" style={labelStyle}>ID Owner</label>
             <input id="ownerId" value={ownerId} onChange={e => setOwnerId(e.target.value)} autoComplete="username" required minLength={3} maxLength={32} pattern="[A-Za-z0-9_-]{3,32}" style={fieldStyle} />
             <label htmlFor="password" style={labelStyle}>Password</label>
-            <input id="password" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} style={fieldStyle} />
+            <input id="password" type="password" autoComplete="current-password" required maxLength={4} value={password} onChange={e => setPassword(e.target.value)} style={fieldStyle} />
             {error && <p role="alert" style={{ color: "#B91C1C", fontSize: 13, margin: "0 0 12px" }}>{error}</p>}
             {notice && <p role="status" style={{ color: "#15803D", fontSize: 13, margin: "0 0 12px" }}>{notice}</p>}
             <button type="submit" disabled={loading || checking || setupRequired} style={{ width: "100%", padding: 12, border: 0, borderRadius: 8, background: "#0F172A", color: "#fff", fontWeight: 700, opacity: loading || checking || setupRequired ? .6 : 1 }}>
@@ -99,9 +99,9 @@ export default function LoginPage() {
               <label htmlFor="newOwnerId" style={labelStyle}>Buat ID Owner</label>
               <input id="newOwnerId" value={newOwnerId} onChange={e => setNewOwnerId(e.target.value)} autoComplete="username" required minLength={3} maxLength={32} pattern="[A-Za-z0-9_-]{3,32}" placeholder="Contoh: ownerutama" style={fieldStyle} />
               <label htmlFor="newPassword" style={labelStyle}>Buat Password</label>
-              <input id="newPassword" type="password" autoComplete="new-password" required minLength={12} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Minimal 12 karakter" style={fieldStyle} />
+              <input id="newPassword" type="password" autoComplete="new-password" required minLength={1} maxLength={4} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Maksimal 4 karakter" style={fieldStyle} />
               <label htmlFor="confirmPassword" style={labelStyle}>Ulangi Password</label>
-              <input id="confirmPassword" type="password" autoComplete="new-password" required minLength={12} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} style={fieldStyle} />
+              <input id="confirmPassword" type="password" autoComplete="new-password" required minLength={1} maxLength={4} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} style={fieldStyle} />
               {setupError && <p role="alert" style={{ color: "#B91C1C", fontSize: 13, margin: "0 0 12px" }}>{setupError}</p>}
               <button type="submit" disabled={creating || checking} style={{ width: "100%", padding: 12, border: 0, borderRadius: 8, background: "#16A34A", color: "#fff", fontWeight: 700, opacity: creating || checking ? .6 : 1 }}>
                 {creating ? "Menyimpan akun..." : "Create ID"}
