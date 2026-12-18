@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/supabase";
+import { fetchAllPages } from "@/lib/supabase-pagination";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase
+    const data = await fetchAllPages((from, to) => supabase
       .from("tw_purchases")
       .select("*, supplier:tw_suppliers(*), items:tw_purchase_items(*, product:tw_products(*))")
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return NextResponse.json({ success: true, data: data ?? [] });
+      .order("created_at", { ascending: false })
+      .range(from, to));
+    return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error("GET purchases failed", error);
     return NextResponse.json({ success: false, error: "Gagal mengambil riwayat pembelian dari database." }, { status: 500 });
