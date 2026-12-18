@@ -20,15 +20,28 @@ export async function GET() {
       ["purchases", "tw_purchases", "created_at"],
       ["purchaseItems", "tw_purchase_items", "id"],
     ] as const;
+    const pageSize = 1000;
     const entries = await Promise.all(tables.map(async ([key, table, order]) => {
-      const { data, error } = await supabase.from(table).select("*").order(order, { ascending: true });
-      if (error) throw new Error(`Backup ${table}: ${error.message}`);
-      return [key, data ?? []] as const;
+      const allRows: any[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: page, error } = await supabase
+          .from(table)
+          .select("*")
+          .order(order, { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw new Error(`Backup ${table}: ${error.message}`);
+        const rows = page ?? [];
+        allRows.push(...rows);
+        if (rows.length < pageSize) break;
+      }
+      return [key, allRows] as const;
     }));
     const data = Object.fromEntries(entries);
+    const recordCounts = Object.fromEntries(entries.map(([key, rows]) => [key, rows.length]));
     const backup = {
-      format: "kasirq-database-backup", version: 2, createdAt: new Date().toISOString(),
+      format: "kasirq-database-backup", version: 3, createdAt: new Date().toISOString(),
       includes: tables.map(([, table]) => table),
+      recordCounts,
       protectedMasterData: ["tw_products (SKU identifiers)", "tw_categories"],
       data,
     };
