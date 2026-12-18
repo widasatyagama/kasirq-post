@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/supabase";
+import { fetchAllPages } from "@/lib/supabase-pagination";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase.from("tw_suppliers").select("*").order("created_at", { ascending: false });
-    if (error) throw error;
-    return NextResponse.json({ success: true, data: (data ?? []).map((supplier: any) => ({ ...supplier, contact: supplier.contact ?? supplier.address ?? "-" })) });
+    const data = await fetchAllPages((from, to) => supabase.from("tw_suppliers").select("*").order("created_at", { ascending: false }).range(from, to));
+    return NextResponse.json({ success: true, data: data.map((supplier: any) => ({ ...supplier, contact: supplier.contact ?? supplier.address ?? "-" })) });
   } catch (error) {
     console.error("GET suppliers failed", error);
     return NextResponse.json({ success: false, error: "Gagal mengambil data supplier dari database KasirQ." }, { status: 500 });
