@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/supabase";
+import { fetchAllPages } from "@/lib/supabase-pagination";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const supabase = getSupabaseClient();
-    const [categoryResult, productResult] = await Promise.all([
-      supabase.from("tw_categories").select("*").order("name", { ascending: true }),
-      supabase.from("tw_products").select("category").eq("isactive", true),
+    const [categoryRows, productRows] = await Promise.all([
+      fetchAllPages((from, to) => supabase.from("tw_categories").select("*").order("name", { ascending: true }).range(from, to)),
+      fetchAllPages((from, to) => supabase.from("tw_products").select("category").eq("isactive", true).range(from, to)),
     ]);
-    if (categoryResult.error) throw categoryResult.error;
-    if (productResult.error) throw productResult.error;
+    const categoryResult = { data: categoryRows, error: null };
+    const productResult = { data: productRows, error: null };
     const counts = new Map<string, number>();
     for (const product of productResult.data ?? []) {
       const name = String(product.category ?? "");
