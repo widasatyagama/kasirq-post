@@ -4,7 +4,7 @@
 - Reset tidak pernah menghapus atau mengganti SKU, nama produk, kategori produk, harga, maupun identitas master produk.
 - Setiap reset adalah tindakan terpisah dengan ruang lingkup eksplisit; tidak ada tombol reset gabungan yang diam-diam menghapus semua modul.
 - Reset operasional menyeluruh adalah tingkat tertinggi untuk mengosongkan data operasional dan memulai ulang aplikasi, bukan menghapus master katalog.
-- Tidak ada reset yang boleh berjalan tanpa autentikasi pemilik, backup yang dapat diverifikasi, pratinjau jumlah data, konfirmasi eksplisit, dan catatan audit.
+- Reset tidak mensyaratkan login pemilik pada aplikasi single-owner ini. Reset hanya boleh berjalan setelah backup yang dapat diverifikasi, pratinjau jumlah data, konfirmasi eksplisit, dan catatan audit tersedia.
 
 ## Tingkat reset
 1. **Reset data input**: membersihkan data operasional yang dipilih, bukan master SKU/produk. Nilai stok tidak boleh diubah diam-diam; reset stok harus menjadi langkah terpisah dengan preview dan audit.
@@ -15,7 +15,7 @@
 6. **Reset operasional menyeluruh**: mengosongkan seluruh transaksi operasional, piutang, pembelian, penjualan, pembayaran, dan ledger terkait secara atomik. Master SKU/produk, kategori, supplier, pelanggan, dan pengaturan toko dipertahankan kecuali pemilik memilih reset master terpisah melalui prosedur khusus.
 
 ## Pengaman implementasi
-- Endpoint reset tetap nonaktif sampai backup yang dapat dipulihkan diverifikasi, scope Reset Data Input dipastikan, relasi transaksi lama direkonsiliasi, dan audit log reset tersedia. Autentikasi pemilik sudah ditambahkan di kode, tetapi environment hosting belum dikonfigurasi.
+- Endpoint reset tetap nonaktif sampai backup yang dapat dipulihkan diverifikasi, scope Reset Data Input dipastikan, relasi transaksi lama direkonsiliasi, dan audit log reset tersedia. Login pemilik bukan prasyarat reset.
 - UI menampilkan pilihan reset per modul secara terpisah dan menjelaskan cakupan; kontrol saat ini dikunci, bukan tombol palsu yang mengaku berhasil.
 - Reset menyeluruh memerlukan backup, verifikasi backup, preview tabel/baris terdampak, konfirmasi ulang, serta audit log.
 - Finance dan stock ledger baru menyimpan sourceType/sourceId untuk relasi berdasarkan ID. Catatan legacy yang belum memiliki referensi tidak boleh dihapus otomatis berdasarkan teks deskripsi.
@@ -24,6 +24,6 @@
 
 
 ## Backup sementara
-Endpoint `GET /api/system/backup` menghasilkan ekspor logis JSON untuk seluruh tabel operasional dan master yang dipetakan Prisma, termasuk SHA-256 pada header `X-Backup-SHA256`. Endpoint ini memerlukan sesi pemilik.
+Endpoint `GET /api/system/backup` menghasilkan ekspor logis JSON untuk seluruh tabel operasional dan master yang dipetakan Prisma, termasuk SHA-256 pada header `X-Backup-SHA256`. Endpoint ini mengikuti mode akses aplikasi; reset sendiri tidak mensyaratkan sesi login pemilik.
 
 Ekspor JSON membantu pemulihan data, tetapi **bukan pengganti backup fisik/PITR Supabase**: ekspor ini tidak mencakup konfigurasi proyek, pengguna Auth, secret, bucket Storage, atau seluruh objek database di luar model KasirQ. Karena itu tombol reset tetap terkunci sampai backup Supabase yang dapat dipulihkan dan prosedur restore diuji.
