@@ -3,7 +3,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 
 const csv = (value: unknown) => {
   const raw = String(value ?? "");
-  const safe = /^[=+\\-@\\t\\r]/.test(raw) ? `'${raw}` : raw;
+  const safe = /^[=+@\t\r-]/.test(raw) ? "'" + raw : raw;
   return `"${safe.replace(/"/g, '""')}"`;
 };
 
