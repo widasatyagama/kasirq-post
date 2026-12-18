@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/supabase";
+import { fetchAllPages } from "@/lib/supabase-pagination";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const supabase = getSupabaseClient();
-    const { data: rows, error } = await supabase.from("tw_debts").select("*").order("created_at", { ascending: false });
-    if (error) throw error;
+    const rows = await fetchAllPages((from, to) => supabase.from("tw_debts").select("*").order("created_at", { ascending: false }).range(from, to));
     const data = (rows ?? []).map((debt: any) => {
       const amount = Number(debt.amount ?? 0);
       const paidamount = Number(debt.paidamount ?? 0);
