@@ -4,33 +4,29 @@ import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [ownerId, setOwnerId] = useState("owner");
+  const [ownerId, setOwnerId] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
+  const [checking, setChecking] = useState(true);
 
   useEffect(() => {
     let active = true;
     fetch("/api/auth/login", { method: "GET", cache: "no-store" })
       .then(async response => {
         const status = await response.json();
-        if (active) setSetupRequired(!response.ok || status.configured !== true);
+        if (active) { setSetupRequired(response.ok && status.configured !== true); if (!response.ok) setError(status.error || "Status akun tidak dapat diperiksa."); }
       })
-      .catch(() => { if (active) setSetupRequired(true); });
+      .catch(() => { if (active) setError("Status akun owner tidak dapat diperiksa."); })
+      .finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setLoading(true);
+    event.preventDefault(); setError(""); setLoading(true);
     try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ownerId, password }),
-      });
+      const response = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId, password }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Login gagal.");
       const next = new URLSearchParams(window.location.search).get("next");
@@ -38,9 +34,7 @@ export default function LoginPage() {
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Login gagal.");
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   }
 
   return (
@@ -52,15 +46,18 @@ export default function LoginPage() {
               <span style={{ color: "#0F172A" }}>Kasir</span><span style={{ color: "#16A34A" }}>Q</span>
             </h1>
           </div>
-          {setupRequired && <p role="alert" style={{ color: "#92400E", fontSize: 13, marginBottom: 12 }}>Login belum aktif: konfigurasi password owner belum tersedia di Preview Vercel.</p>}
+          {setupRequired ? (
+            <p style={{ color: "#92400E", fontSize: 13, marginBottom: 14 }}>Akun owner belum dibuat. Buat ID owner terlebih dahulu untuk mengaktifkan login.</p>
+          ) : null}
           <label htmlFor="ownerId" style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "#334155" }}>ID Pemilik</label>
-          <input id="ownerId" value={ownerId} readOnly autoComplete="username" required style={{ width: "100%", padding: 12, border: "1px solid #CBD5E1", borderRadius: 8, marginBottom: 16, boxSizing: "border-box" }} />
+          <input id="ownerId" value={ownerId} onChange={e => setOwnerId(e.target.value)} autoComplete="username" required minLength={3} maxLength={32} pattern="[A-Za-z0-9_-]{3,32}" style={{ width: "100%", padding: 12, border: "1px solid #CBD5E1", borderRadius: 8, marginBottom: 16, boxSizing: "border-box" }} />
           <label htmlFor="password" style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "#334155" }}>Password</label>
           <input id="password" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} style={{ width: "100%", padding: 12, border: "1px solid #CBD5E1", borderRadius: 8, marginBottom: 16, boxSizing: "border-box" }} />
           {error && <p role="alert" style={{ color: "#B91C1C", fontSize: 13, marginBottom: 12 }}>{error}</p>}
-          <button type="submit" disabled={loading} style={{ width: "100%", padding: 12, border: 0, borderRadius: 8, background: "#0F172A", color: "#fff", fontWeight: 700 }}>
-            {loading ? "Memeriksa..." : "Login"}
+          <button type="submit" disabled={loading || checking || setupRequired} style={{ width: "100%", padding: 12, border: 0, borderRadius: 8, background: "#0F172A", color: "#fff", fontWeight: 700, opacity: loading || checking || setupRequired ? .6 : 1 }}>
+            {checking ? "Memeriksa akun..." : loading ? "Memeriksa..." : "Login"}
           </button>
+          {setupRequired && <a href="/setup" style={{ display: "block", textAlign: "center", marginTop: 14, color: "#15803D", fontWeight: 700, fontSize: 13 }}>Create Owner Account</a>}
         </form>
         <footer style={{ marginTop: 18, textAlign: "center", color: "#64748B", fontSize: 12 }}>
           Powered by <span style={{ color: "#16A34A", fontWeight: 700 }}>HexaCore</span>
