@@ -11,7 +11,14 @@ export default function LoginPage() {
   const [setupRequired, setSetupRequired] = useState(false);
 
   useEffect(() => {
-    setSetupRequired(new URLSearchParams(window.location.search).get("setup") === "required");
+    let active = true;
+    fetch("/api/auth/login", { method: "GET", cache: "no-store" })
+      .then(async response => {
+        const status = await response.json();
+        if (active) setSetupRequired(!response.ok || status.configured !== true);
+      })
+      .catch(() => { if (active) setSetupRequired(true); });
+    return () => { active = false; };
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -45,9 +52,9 @@ export default function LoginPage() {
               <span style={{ color: "#0F172A" }}>Kasir</span><span style={{ color: "#16A34A" }}>Q</span>
             </h1>
           </div>
-          {setupRequired && <p role="alert" style={{ color: "#92400E", fontSize: 13, marginBottom: 12 }}>Password owner belum dikonfigurasi di environment server.</p>}
+          {setupRequired && <p role="alert" style={{ color: "#92400E", fontSize: 13, marginBottom: 12 }}>Login belum aktif: konfigurasi password owner belum tersedia di Preview Vercel.</p>}
           <label htmlFor="ownerId" style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "#334155" }}>ID Pemilik</label>
-          <input id="ownerId" value={ownerId} onChange={e => setOwnerId(e.target.value)} autoComplete="username" required style={{ width: "100%", padding: 12, border: "1px solid #CBD5E1", borderRadius: 8, marginBottom: 16, boxSizing: "border-box" }} />
+          <input id="ownerId" value={ownerId} readOnly autoComplete="username" required style={{ width: "100%", padding: 12, border: "1px solid #CBD5E1", borderRadius: 8, marginBottom: 16, boxSizing: "border-box" }} />
           <label htmlFor="password" style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "#334155" }}>Password</label>
           <input id="password" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} style={{ width: "100%", padding: 12, border: "1px solid #CBD5E1", borderRadius: 8, marginBottom: 16, boxSizing: "border-box" }} />
           {error && <p role="alert" style={{ color: "#B91C1C", fontSize: 13, marginBottom: 12 }}>{error}</p>}
