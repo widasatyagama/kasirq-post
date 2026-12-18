@@ -362,16 +362,23 @@ export default function KodeBarangPage() {
           </div>
 
           <div style={{ overflowX: "auto", maxHeight: "500px", overflowY: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", textAlign: "left" }}>
+            <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: "0.82rem", textAlign: "left" }}>
+              <colgroup>
+                <col style={{ width: "23%" }} />
+                <col style={{ width: "25%" }} />
+                <col style={{ width: "14%" }} />
+                <col style={{ width: "14%" }} />
+                <col style={{ width: "12%" }} />
+                <col style={{ width: "12%" }} />
+              </colgroup>
               <thead>
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>SKU</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Nama Barang</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Kategori</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Stok / Satuan</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Retail</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Grosir</th>
-                  
+                  <th style={{ padding: "9px 7px", fontWeight: "600", overflowWrap: "anywhere" }}>SKU</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600" }}>Nama Barang</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600" }}>Kategori</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600" }}>Stok / Satuan</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600" }}>Retail</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600" }}>Grosir</th>
                 </tr>
               </thead>
               <tbody>
@@ -389,14 +396,16 @@ export default function KodeBarangPage() {
 
                     return (
                       <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
-                        <td style={{ padding: "10px", fontWeight: "600", color: "#0284C7" }}>{codeVal}</td>
-                        <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>{p.name}</td>
-                        <td style={{ padding: "10px", color: "#64748B", fontSize: "0.78rem", fontWeight: "500" }}>{p.category || "Sembako"}</td>
-                        <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>
-                          {p.stock !== undefined ? p.stock : 0} <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "normal" }}>({p.unit || "kg"})</span>
+                        <td style={{ padding: "9px 7px", fontWeight: "600", color: "#0284C7", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{codeVal}</td>
+                        <td style={{ padding: "9px 7px", color: "#0F172A", fontWeight: "600", verticalAlign: "middle", overflow: "hidden" }}>
+                          <div style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden", overflowWrap: "anywhere", lineHeight: "1.35", maxHeight: "2.7em" }}>{p.name}</div>
                         </td>
-                        <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {(retailVal || 0).toLocaleString("id-ID")}</td>
-                        <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {(wholesaleVal || 0).toLocaleString("id-ID")}</td>
+                        <td style={{ padding: "9px 7px", color: "#64748B", fontSize: "0.76rem", fontWeight: "500", overflowWrap: "anywhere" }}>{p.category || "Sembako"}</td>
+                        <td style={{ padding: "9px 7px", color: "#0F172A", fontWeight: "600", overflowWrap: "anywhere" }}>
+                          {p.stock !== undefined ? p.stock : 0} <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: "normal" }}>({p.unit || "kg"})</span>
+                        </td>
+                        <td style={{ padding: "9px 7px", color: "#059669", fontWeight: "600", overflowWrap: "anywhere" }}>Rp {(retailVal || 0).toLocaleString("id-ID")}</td>
+                        <td style={{ padding: "9px 7px", color: "#D97706", fontWeight: "600", overflowWrap: "anywhere" }}>Rp {(wholesaleVal || 0).toLocaleString("id-ID")}</td>
                       </tr>
                     );
                   })
