@@ -4,7 +4,7 @@
 - Reset tidak pernah menghapus atau mengganti SKU, nama produk, kategori produk, harga, maupun identitas master produk.
 - Setiap reset adalah tindakan terpisah dengan ruang lingkup eksplisit; tidak ada tombol reset gabungan yang diam-diam menghapus semua modul.
 - Reset operasional menyeluruh adalah tingkat tertinggi untuk mengosongkan data operasional dan memulai ulang aplikasi, bukan menghapus master katalog.
-- Reset tidak mensyaratkan login pemilik pada aplikasi single-owner ini. Reset hanya boleh berjalan setelah backup yang dapat diverifikasi, pratinjau jumlah data, konfirmasi eksplisit, dan catatan audit tersedia.
+- Endpoint reset tetap berada di balik sesi owner aplikasi. Selain sesi tersebut, reset meminta ID owner diketik ulang dan password owner (maksimal 4 karakter) sebagai konfirmasi tambahan. Reset hanya boleh berjalan setelah backup yang dapat diverifikasi, pratinjau jumlah data, konfirmasi eksplisit, dan catatan audit tersedia.
 
 ## Tingkat reset
 1. **Reset data input**: membersihkan data operasional yang dipilih, bukan master SKU/produk. Nilai stok tidak boleh diubah diam-diam; reset stok harus menjadi langkah terpisah dengan preview dan audit.
@@ -15,7 +15,7 @@
 6. **Reset operasional menyeluruh**: mengosongkan seluruh transaksi operasional, piutang, pembelian, penjualan, pembayaran, dan ledger terkait secara atomik. Master SKU/produk, kategori, supplier, pelanggan, dan pengaturan toko dipertahankan kecuali pemilik memilih reset master terpisah melalui prosedur khusus.
 
 ## Pengaman implementasi
-- Endpoint reset tetap nonaktif sampai backup yang dapat dipulihkan diverifikasi, scope Reset Data Input dipastikan, relasi transaksi lama direkonsiliasi, dan audit log reset tersedia. Login pemilik bukan prasyarat reset.
+- Endpoint reset tetap nonaktif sampai backup yang dapat dipulihkan diverifikasi, scope Reset Data Input dipastikan, relasi transaksi lama direkonsiliasi, dan audit log reset tersedia. Sesi owner aplikasi dan konfirmasi ulang ID/password owner sama-sama diwajibkan.
 - UI menampilkan pilihan reset per modul secara terpisah dan menjelaskan cakupan; kontrol saat ini dikunci, bukan tombol palsu yang mengaku berhasil.
 - Reset menyeluruh memerlukan backup, verifikasi backup, preview tabel/baris terdampak, konfirmasi ulang, serta audit log.
 - Finance dan stock ledger baru menyimpan sourceType/sourceId untuk relasi berdasarkan ID. Catatan legacy yang belum memiliki referensi tidak boleh dihapus otomatis berdasarkan teks deskripsi.
