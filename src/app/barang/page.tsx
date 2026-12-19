@@ -281,7 +281,9 @@ export default function BarangPage() {
                   type="text"
                   value={skuCode}
                   onChange={(e) => setSkuCode(e.target.value)}
-                  style={{ width: "100%", padding: "8px 12px", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
+                  readOnly={!!editData}
+                  title={editData ? "SKU tidak dapat diubah setelah terdaftar." : "Kode SKU untuk barang baru."}
+                  style={{ width: "100%", padding: "8px 12px", background: editData ? "#F1F5F9" : "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500", cursor: editData ? "not-allowed" : "text" }}
                   required
                 />
               </div>
