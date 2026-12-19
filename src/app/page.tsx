@@ -57,9 +57,10 @@ export default function DashboardPage() {
       return { ...s, paymentMethod: resolvedMethod };
     });
 
+    const isCancelledSale = (sale: any) => ["cancelled", "dibatalkan"].includes(String(sale.status ?? "").trim().toLowerCase());
     let totalRev = 0;
     let totalProf = 0;
-    sales.filter((s: any) => s.status !== "CANCELLED").forEach((s: any) => {
+    sales.filter((s: any) => !isCancelledSale(s)).forEach((s: any) => {
       totalRev += Number(s.total ?? 0);
       if (Array.isArray(s.items)) s.items.forEach((it: any) => {
         totalProf += (Number(it.sellPrice ?? it.price ?? 0) - Number(it.buyPrice ?? 0)) * Number(it.qty ?? it.quantity ?? 0);
@@ -72,7 +73,7 @@ export default function DashboardPage() {
     }).reduce((sum: number, d: any) => sum + Number(d.remainingamount ?? d.remainingAmount ?? d.amount ?? 0), 0);
     setStats({
       totalProducts: products.length,
-      totalSales: sales.filter((s: any) => s.status !== "CANCELLED").length,
+      totalSales: sales.filter((s: any) => !isCancelledSale(s)).length,
       totalRevenue: totalRev,
       totalProfit: totalProf,
       totalDebts: activeDebts,
