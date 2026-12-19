@@ -181,7 +181,10 @@ export default function BarangPage() {
       const result = await response.json();
       if (!response.ok || result.success === false) throw new Error(result.error || "Perubahan stok gagal disimpan.");
       await loadProducts();
-      await openStockHistory(stockModalProduct);
+      const updatedProduct = result.product
+        ? { ...stockModalProduct, ...result.product, skuCode: stockModalProduct.skuCode }
+        : stockModalProduct;
+      await openStockHistory(updatedProduct);
       setStockAmount("");
       setStockNote("");
     } catch (error) {
