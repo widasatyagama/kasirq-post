@@ -55,7 +55,7 @@ export default function KeuanganPage() {
     };
   }, []);
 
-  const nonCancelledSales = salesHistory.filter((sale) => (sale.status || "").toLowerCase() !== "cancelled");
+  const nonCancelledSales = salesHistory.filter((sale) => !["cancelled", "dibatalkan"].includes(String(sale.status ?? "").trim().toLowerCase()));
   const debtByInvoice = new Map(debtsHistory.map((debt: any) => [debt.trxid ?? debt.trxId, debt]));
 
   // Current inventory value is an asset balance, not a historical expense.
