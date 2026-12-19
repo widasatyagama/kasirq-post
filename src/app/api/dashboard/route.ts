@@ -9,7 +9,7 @@ export async function GET() {
   try {
     const supabase = getSupabaseClient();
     const [productRows, salesRows, debtRows] = await Promise.all([
-      fetchAllPages((from, to) => supabase.from("tw_products").select("*").order("updated_at", { ascending: false }).range(from, to)),
+      fetchAllPages((from, to) => supabase.from("tw_products").select("*").eq("isactive", true).order("updated_at", { ascending: false }).range(from, to)),
       fetchAllPages((from, to) => supabase.from("tw_sales_history").select("*").order("created_at", { ascending: false }).range(from, to)),
       fetchAllPages((from, to) => supabase.from("tw_debts").select("*").order("created_at", { ascending: false }).range(from, to)),
     ]);
