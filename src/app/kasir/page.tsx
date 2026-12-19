@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { supabase } from "@/lib/supabase";
 
 export default function KasirPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -30,15 +29,15 @@ export default function KasirPage() {
 
   const loadProducts = async () => {
     try {
-      const { data, error } = await supabase.from("tw_products").select("*");
-      if (!error && data) {
-        const activeOnly = data.filter((p: any) => p.isActive !== false && p.status !== "inactive");
-        setProducts(activeOnly);
-        localStorage.setItem("tw_products", JSON.stringify(data));
-      } else {
-        fallbackLoadLocal();
+      const response = await fetch("/api/products", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) {
+        throw new Error(result.error || "Gagal memuat produk.");
       }
-    } catch (e) {
+      const activeOnly = result.data.filter((p: any) => p.isActive !== false && p.status !== "inactive" && p.status !== "archived");
+      setProducts(activeOnly);
+      localStorage.setItem("tw_products", JSON.stringify(activeOnly));
+    } catch {
       fallbackLoadLocal();
     }
   };
@@ -48,9 +47,9 @@ export default function KasirPage() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        const activeOnly = parsed.filter((p: any) => p.isActive !== false && p.status !== "inactive");
+        const activeOnly = parsed.filter((p: any) => p.isActive !== false && p.status !== "inactive" && p.status !== "archived");
         setProducts(activeOnly);
-      } catch (e) {
+      } catch {
         setProducts([]);
       }
     }
@@ -90,13 +89,6 @@ export default function KasirPage() {
 
     window.addEventListener("keydown", handleGlobalKeyDown);
 
-    const channel = supabase
-      .channel("public:tw_products_kasir")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_products" }, () => {
-        loadProducts();
-      })
-      .subscribe();
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
@@ -105,7 +97,6 @@ export default function KasirPage() {
       if (kasirScannerRef.current) {
         kasirScannerRef.current.clear().catch(() => {});
       }
-      supabase.removeChannel(channel);
     };
   }, [scanBuffer]);
 
@@ -273,105 +264,59 @@ export default function KasirPage() {
       alert("Keranjang masih kosong! Silakan pilih barang terlebih dahulu.");
       return;
     }
-
-    if (paymentMethod === "cash") {
-      if (typeof payAmount !== "number" || payAmount < totalCart) {
-        alert("Nominal pembayaran tunai kurang dari total belanja!");
-        return;
-      }
-    } else if (paymentMethod === "piutang") {
-      if (!customerName.trim()) {
-        alert("Mohon masukkan nama pelanggan untuk transaksi Bon (Piutang)!");
-        return;
-      }
+    if (!isOnline) {
+      alert("Transaksi membutuhkan koneksi server. Data lokal tidak akan dianggap sebagai transaksi berhasil.");
+      return;
     }
-
-    let transactionStatus = "Tunai";
-    if (paymentMethod === "transfer") {
-      transactionStatus = "Transfer";
-    } else if (paymentMethod === "piutang") {
-      transactionStatus = "Bon";
+    if (paymentMethod === "cash" && (typeof payAmount !== "number" || payAmount < totalCart)) {
+      alert("Nominal pembayaran tunai kurang dari total belanja!");
+      return;
     }
-
-    const transactionId = "TRX-" + Date.now();
-    const resolvedCustomer = customerName.trim() ? customerName.trim() : (paymentMethod === "piutang" ? "Pelanggan Bon" : "Umum / Tunai");
-
-    const transaction = {
-      id: transactionId,
-      date: new Date().toISOString(),
-      created_at: new Date().toISOString(),
-      items: cart,
-      total: totalCart,
-      pay: paymentMethod === "cash" ? payAmount : totalCart,
-      change: paymentMethod === "cash" ? changeAmount : 0,
-      status: transactionStatus,
-    };
-
-    const { error: saleError } = await supabase.from("tw_sales_history").insert([transaction]);
-    if (saleError) {
-      alert("Gagal mencatat riwayat omset: " + saleError.message);
+    if (paymentMethod === "piutang" && !customerName.trim()) {
+      alert("Mohon masukkan nama pelanggan untuk transaksi Bon (Piutang)!");
       return;
     }
 
-    const transactionWithCustomer = {
-      ...transaction,
+    const transactionStatus = paymentMethod === "transfer" ? "Transfer" : paymentMethod === "piutang" ? "Bon" : "Tunai";
+    const transactionId = "TRX-" + Date.now();
+    const resolvedCustomer = customerName.trim() || (paymentMethod === "piutang" ? "Pelanggan Bon" : "Umum / Tunai");
+    const paidAmount = paymentMethod === "cash" ? Number(payAmount) : paymentMethod === "transfer" ? totalCart : 0;
+    const transaction = {
+      id: transactionId,
+      date: new Date().toISOString(),
+      items: cart,
+      total: Number(totalCart.toFixed(2)),
+      pay: paidAmount,
+      change: paymentMethod === "cash" ? Number(changeAmount.toFixed(2)) : 0,
+      status: transactionStatus,
       customerName: resolvedCustomer,
+      paymentMethod,
     };
-    const savedHistory = JSON.parse(localStorage.getItem("tw_sales_history") || "[]");
-    localStorage.setItem("tw_sales_history", JSON.stringify([transactionWithCustomer, ...savedHistory]));
 
-    if (paymentMethod === "piutang") {
-      const newDebtRecord = {
-        id: "PIU-" + Date.now(),
-        trxid: transactionId,
-        customername: resolvedCustomer,
-        amount: totalCart,
-        paidamount: 0,
-        remainingamount: totalCart,
-        date: new Date().toISOString(),
-        status: "Belum Lunas",
-      };
-
-      const { error: debtError } = await supabase.from("tw_debts").insert([newDebtRecord]);
-      if (debtError) {
-        console.error("Gagal mencatat piutang ke Supabase:", debtError.message);
+    try {
+      const response = await fetch("/api/sales", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(transaction),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Transaksi gagal disimpan.");
+        return;
       }
 
-      const savedDebts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
-      localStorage.setItem("kasirq_piutang", JSON.stringify([newDebtRecord, ...savedDebts]));
+      const savedHistory = JSON.parse(localStorage.getItem("tw_sales_history") || "[]");
+      localStorage.setItem("tw_sales_history", JSON.stringify([{ ...transaction, customerName: resolvedCustomer }, ...savedHistory]));
+      await loadProducts();
+
+      setMessage(`✓ Transaksi Berhasil! Status (${transactionStatus}) & Pelanggan (${resolvedCustomer}) tercatat.`);
+      setCart([]);
+      setPayAmount("");
+      setCustomerName("");
+      setTimeout(() => setMessage(""), 4000);
+    } catch {
+      alert("Koneksi gagal. Transaksi belum dipastikan tersimpan. Periksa riwayat sebelum mencoba kembali.");
     }
-
-    const existingCustomers = JSON.parse(localStorage.getItem("tw_customers") || "[]");
-    if (!existingCustomers.some((c: any) => c.name.toLowerCase() === resolvedCustomer.toLowerCase())) {
-      const newCustRecord = {
-        id: "CUST-" + Date.now(),
-        name: resolvedCustomer,
-        lastTransactionDate: new Date().toISOString(),
-        totalSpent: totalCart,
-      };
-      localStorage.setItem("tw_customers", JSON.stringify([newCustRecord, ...existingCustomers]));
-    }
-
-    for (const cartItem of cart) {
-      const currentProd = products.find((p) => p.skuCode === cartItem.skuCode);
-      if (currentProd) {
-        const currentStock = Number(currentProd.stock || 0);
-        const newStock = Math.max(0, currentStock - cartItem.qty);
-        
-        await supabase
-          .from("tw_products")
-          .update({ stock: Number(newStock.toFixed(4)) })
-          .eq("skuCode", cartItem.skuCode);
-      }
-    }
-
-    await loadProducts();
-
-    setMessage(`✓ Transaksi Berhasil! Status (${transactionStatus}) & Pelanggan (${resolvedCustomer}) tercatat.`);
-    setCart([]);
-    setPayAmount("");
-    setCustomerName("");
-    setTimeout(() => setMessage(""), 4000);
   };
 
   const modalPreview = calculateModalResult();

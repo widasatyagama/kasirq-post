@@ -1,36 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-
-// PUT: Update Produk
-export async function PUT(req: Request, { params }: { params: { id: string } }) {
-  try {
-    const id = parseInt(params.id);
-    const body = await req.json();
-    const { sku, name, price, stock } = body;
-
-    const updated = await prisma.product.update({
-      where: { id },
-      data: {
-        sku,
-        name,
-        price: parseFloat(price) || 0,
-        stock: parseInt(stock) || 0,
-      },
-    });
-
-    return NextResponse.json({ success: true, data: updated });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-}
-
-// DELETE: Hapus Produk
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
-  try {
-    const id = parseInt(params.id);
-    await prisma.product.delete({ where: { id } });
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-}
+import { getSupabaseClient } from "@/lib/supabase";
+type RouteContext={params:Promise<{id:string}>};
+export async function GET(_request:Request,{params}:RouteContext){try{const {id}=await params;const supabase=getSupabaseClient();const {data,error}=await supabase.from("tw_products").select("*").eq("skuCode",id).maybeSingle();if(error)throw error;if(!data)return NextResponse.json({success:false,error:"Produk tidak ditemukan."},{status:404});return NextResponse.json({success:true,data});}catch(error){console.error("GET product failed",error);return NextResponse.json({success:false,error:"Gagal mengambil produk."},{status:500});}}
+export async function PUT(request:Request,{params}:RouteContext){if(process.env.KASIRQ_PREVIEW_READ_ONLY==="true")return NextResponse.json({success:false,error:"Preview sedang dalam mode hanya-baca."},{status:403});try{const {id}=await params;const body=await request.json();const supabase=getSupabaseClient();const {data,error}=await supabase.rpc("kasirq_update_product",{p_sku:id,p_payload:body});if(error){if(error.message.includes("PRODUCT_NOT_FOUND"))return NextResponse.json({success:false,error:"Produk tidak ditemukan."},{status:404});if(error.message.includes("STALE_STOCK"))return NextResponse.json({success:false,error:"Stok berubah sejak data dibuka. Muat ulang sebelum mengubah stok."},{status:409});if(error.message.includes("SKU_IMMUTABLE"))return NextResponse.json({success:false,error:"SKU tidak dapat diganti melalui edit biasa."},{status:409});if(error.message.includes("INVALID_NUMERIC"))return NextResponse.json({success:false,error:"Harga dan stok harus angka nol atau lebih."},{status:400});throw error;}return NextResponse.json({success:true,data});}catch(error){console.error("PUT product failed",error);return NextResponse.json({success:false,error:"Gagal memperbarui produk."},{status:500});}}
+export async function DELETE(_request:Request,{params}:RouteContext){if(process.env.KASIRQ_PREVIEW_READ_ONLY==="true")return NextResponse.json({success:false,error:"Preview sedang dalam mode hanya-baca."},{status:403});try{const {id}=await params;const supabase=getSupabaseClient();const {data,error}=await supabase.rpc("kasirq_archive_product",{p_sku:id});if(error){if(error.message.includes("PRODUCT_NOT_FOUND"))return NextResponse.json({success:false,error:"Produk tidak ditemukan."},{status:404});throw error;}return NextResponse.json({success:true,data,message:"Produk diarsipkan; SKU dan riwayat tetap tersimpan."});}catch(error){console.error("DELETE product failed",error);return NextResponse.json({success:false,error:"Gagal mengarsipkan produk."},{status:500});}}

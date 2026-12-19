@@ -1,122 +1,112 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { getSupabaseClient } from "@/lib/supabase";
+import { fetchAllPages } from "@/lib/supabase-pagination";
 
-// GET: Ambil semua riwayat penjualan dari Supabase
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
 export async function GET() {
   try {
-    const { data: sales, error } = await supabase
-      .from("sales_history")
+    const supabase = getSupabaseClient();
+    const rows = await fetchAllPages((from, to) => supabase
+      .from("tw_sales_history")
       .select("*")
-      .order("date", { ascending: false });
+      .order("created_at", { ascending: false })
+      .range(from, to));
 
-    if (error) {
-      throw error;
-    }
-
-    // Mapping agar sesuai dengan format yang biasa dipakai frontend
-    const formattedSales = (sales || []).map((sale) => ({
+    const data = (rows ?? []).map((sale: any) => ({
       id: sale.id,
       invoiceNo: sale.id,
-      totalAmount: sale.total,
-      payAmount: sale.pay,
-      changeAmount: sale.change,
-      customerName: sale.customer_name,
-      paymentMethod: sale.payment_method,
-      createdAt: sale.date,
-      items: typeof sale.items === "string" ? JSON.parse(sale.items) : sale.items,
+      date: sale.date,
+      createdAt: sale.created_at,
+      totalAmount: Number(sale.total ?? 0),
+      total: Number(sale.total ?? 0),
+      payAmount: Number(sale.pay ?? 0),
+      pay: Number(sale.pay ?? 0),
+      changeAmount: Number(sale.change ?? 0),
+      change: Number(sale.change ?? 0),
+      customerName: sale.customername ?? "Umum",
+      paymentMethod: sale.paymentmethod ?? "Tunai",
+      status: sale.status ?? "COMPLETED",
+      items: Array.isArray(sale.items) ? sale.items : [],
     }));
-
-    return NextResponse.json({ success: true, data: formattedSales });
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || "Gagal mengambil data penjualan" },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: true, data });
+  } catch (error) {
+    console.error("GET /api/sales failed", error);
+    return NextResponse.json({ success: false, error: "Gagal mengambil riwayat penjualan." }, { status: 500 });
   }
 }
 
-// POST: Simpan transaksi kasir baru dan kurangi stok produk di Supabase
-export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const { invoiceNo, totalAmount, payAmount, changeAmount, customerName, paymentMethod, items } = body;
-
-    const parsedTotal = Number(totalAmount) || 0;
-    const parsedPay = Number(payAmount) || 0;
-    const parsedChange = Number(changeAmount) || 0;
-    const trxId = invoiceNo || `INV-${Date.now()}`;
-
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      return NextResponse.json(
-        { success: false, error: "Item transaksi tidak boleh kosong" },
-        { status: 400 }
-      );
-    }
-
-    // 1. Simpan ke tabel sales_history
-    const { error: saleError } = await supabase.from("sales_history").insert([
-      {
-        id: trxId,
-        items: items,
-        total: parsedTotal,
-        payment_method: paymentMethod || "Tunai",
-        customer_name: customerName || "Umum",
-        pay: parsedPay,
-        change: parsedChange,
-      },
-    ]);
-
-    if (saleError) {
-      throw saleError;
-    }
-
-    // 2. Jika metode pembayaran adalah Piutang, catat ke tabel piutang
-    if (paymentMethod === "Piutang") {
-      await supabase.from("piutang").insert([
-        {
-          id: `PTG-${Date.now()}`,
-          trx_id: trxId,
-          customer_name: customerName || "Umum",
-          amount: parsedTotal,
-          paid_amount: 0,
-          remaining_amount: parsedTotal,
-          status: "Belum Lunas",
-        },
-      ]);
-    }
-
-    // 3. Kurangi stok produk satu per satu berdasarkan item yang dibeli
-    for (const item of items) {
-      const itemQty = Number(item.quantity || item.qty) || 1;
-      const productId = item.productId || item.id;
-
-      if (productId) {
-        // Ambil stok saat ini terlebih dahulu
-        const { data: currentProd } = await supabase
-          .from("products")
-          .select("stock")
-          .eq("id", productId)
-          .single();
-
-        if (currentProd) {
-          const newStock = Math.max(0, (currentProd.stock || 0) - itemQty);
-          await supabase
-            .from("products")
-            .update({ stock: newStock })
-            .eq("id", productId);
-        }
-      }
-    }
-
-    return NextResponse.json({ 
-      success: true, 
-      data: { invoiceNo: trxId, totalAmount: parsedTotal } 
-    });
-  } catch (error: any) {
-    console.error("API Sales Error:", error);
+export async function POST(request: Request) {
+  if (process.env.KASIRQ_PREVIEW_READ_ONLY === "true") {
     return NextResponse.json(
-      { success: false, error: error.message || "Terjadi kesalahan pada server" },
-      { status: 500 }
+      { success: false, error: "Preview sedang dalam mode hanya-baca. Transaksi tidak disimpan." },
+      { status: 403 }
     );
+  }
+
+  try {
+    const body = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "Format transaksi tidak valid." }, { status: 400 });
+    }
+
+    const rawItems = body.items;
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      return NextResponse.json({ success: false, error: "Item transaksi tidak boleh kosong." }, { status: 400 });
+    }
+
+    const invoiceNo =
+      typeof body.id === "string" && body.id.trim() ? body.id.trim() :
+      typeof body.invoiceNo === "string" && body.invoiceNo.trim() ? body.invoiceNo.trim() :
+      `TRX-${crypto.randomUUID()}`;
+    const paymentRaw = String(body.paymentMethod ?? body.status ?? "Tunai").toLowerCase();
+    const paymentMethod = ["piutang", "bon"].includes(paymentRaw) ? "Piutang" :
+      paymentRaw === "transfer" ? "Transfer" : "Tunai";
+    const customerName = typeof body.customerName === "string" && body.customerName.trim()
+      ? body.customerName.trim()
+      : paymentMethod === "Piutang" ? "Pelanggan Bon" : "Umum / Tunai";
+    const pay = body.pay ?? body.payAmount ?? 0;
+
+    const payload = {
+      invoiceNo,
+      customerName,
+      paymentMethod,
+      pay: Number(pay),
+      total: body.total === undefined ? undefined : Number(body.total),
+      date: new Date().toISOString(),
+      items: rawItems.map((item: any) => ({
+        skuCode: item?.skuCode ?? item?.productId ?? item?.id,
+        qty: item?.qty ?? item?.quantity,
+        priceMode: item?.priceMode === "wholesale" ? "wholesale" : "retail",
+      })),
+    };
+
+    if (!Number.isFinite(payload.pay) || payload.pay < 0 ||
+        (payload.total !== undefined && (!Number.isFinite(payload.total) || payload.total < 0))) {
+      return NextResponse.json({ success: false, error: "Nominal pembayaran atau total tidak valid." }, { status: 400 });
+    }
+
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.rpc("kasirq_create_sale", { p_payload: payload });
+    if (error) {
+      const message = error.message ?? "";
+      if (message.includes("DUPLICATE_INVOICE")) return NextResponse.json({ success: false, error: "Nomor transaksi sudah digunakan." }, { status: 409 });
+      if (message.includes("INSUFFICIENT_STOCK")) return NextResponse.json({ success: false, error: "Stok tidak mencukupi. Periksa kembali stok produk." }, { status: 409 });
+      if (message.includes("PRODUCT_NOT_FOUND")) return NextResponse.json({ success: false, error: "Satu atau lebih SKU tidak ditemukan atau sudah nonaktif." }, { status: 409 });
+      if (message.includes("TOTAL_MISMATCH")) return NextResponse.json({ success: false, error: "Harga atau total keranjang berubah. Muat ulang produk dan periksa transaksi." }, { status: 409 });
+      if (message.includes("PAYMENT_INSUFFICIENT")) return NextResponse.json({ success: false, error: "Pembayaran belum mencukupi total transaksi." }, { status: 400 });
+      if (message.includes("INVALID_PAYMENT")) return NextResponse.json({ success: false, error: "Nominal pembayaran awal tidak valid." }, { status: 400 });
+      if (message.includes("INVALID_ITEM") || message.includes("INVALID_ITEMS") || message.includes("INVALID_INVOICE")) {
+        return NextResponse.json({ success: false, error: "SKU, jumlah item, dan nomor transaksi harus valid." }, { status: 400 });
+      }
+      console.error("POST /api/sales RPC failed", error);
+      throw error;
+    }
+
+    return NextResponse.json({ success: true, data }, { status: 201 });
+  } catch (error) {
+    console.error("POST /api/sales failed", error);
+    return NextResponse.json({ success: false, error: "Transaksi gagal. Periksa koneksi database dan coba kembali." }, { status: 500 });
   }
 }

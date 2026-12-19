@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function PiutangPage() {
   const [debts, setDebts] = useState<any[]>([]);
@@ -12,53 +11,12 @@ export default function PiutangPage() {
 
   const loadDebts = async () => {
     try {
-      let fetchedDebts: any[] = [];
-
-      const { data: debtData, error: debtError } = await supabase
-        .from("tw_debts")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!debtError && debtData) {
-        fetchedDebts = debtData;
-      } else {
-        const savedDebts = localStorage.getItem("kasirq_piutang");
-        fetchedDebts = savedDebts ? JSON.parse(savedDebts) : [];
-      }
-
-      const { data: salesData } = await supabase.from("tw_sales_history").select("*");
-      if (salesData) {
-        const bonSales = salesData.filter((s: any) => {
-          const st = (s.status || "").toLowerCase();
-          return st.includes("bon") || st.includes("piutang") || st.includes("unpaid");
-        });
-
-        for (const sale of bonSales) {
-          const exists = fetchedDebts.some((d: any) => d.trxid === sale.id || d.trxId === sale.id || d.id === sale.id);
-          if (!exists) {
-            const newDebt = {
-              id: "PIU-" + (sale.id ? sale.id.replace("TRX-", "") : Date.now()),
-              trxid: sale.id,
-              customername: sale.customerName || sale.customername || "Pelanggan Bon",
-              amount: sale.total || 0,
-              paidamount: 0,
-              remainingamount: sale.total || 0,
-              date: sale.date || sale.created_at || new Date().toISOString(),
-              status: "Belum Lunas",
-            };
-            try {
-              await supabase.from("tw_debts").insert([newDebt]);
-            } catch (err) {
-              console.error("Gagal insert otomatis:", err);
-            }
-            fetchedDebts.unshift(newDebt);
-          }
-        }
-      }
-
-      setDebts([...fetchedDebts]);
-      localStorage.setItem("kasirq_piutang", JSON.stringify(fetchedDebts));
-    } catch (e) {
+      const response = await fetch("/api/debts", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error(result.error || "Gagal memuat piutang.");
+      setDebts(result.data);
+      localStorage.setItem("kasirq_piutang", JSON.stringify(result.data));
+    } catch {
       fallbackLoadLocal();
     }
   };
@@ -110,59 +68,32 @@ export default function PiutangPage() {
       alert("Masukkan nominal pelunasan yang valid!");
       return;
     }
-
     const payNum = Number(payAmount);
     const currentRemaining = Number(payModalData.remainingamount ?? payModalData.remainingAmount ?? payModalData.amount ?? 0);
-    const currentPaid = Number(payModalData.paidamount ?? payModalData.paidAmount ?? 0);
-    const totalAmount = Number(payModalData.amount ?? 0);
-
     if (payNum > currentRemaining) {
       alert("Nominal pelunasan melebihi sisa piutang!");
       return;
     }
-
-    const newPaid = currentPaid + payNum;
-    const newRemaining = totalAmount - newPaid;
-    const newStatus = newRemaining <= 0 ? "Terbayar" : "Belum Lunas";
-
-    const { error: updateError } = await supabase
-      .from("tw_debts")
-      .update({
-        paidamount: newPaid,
-        remainingamount: newRemaining,
-        status: newStatus,
-      })
-      .eq("id", payModalData.id);
-
-    if (updateError) {
-      alert("Gagal memperbarui piutang di Cloud: " + updateError.message);
-      return;
-    }
-
-    const custName = payModalData.customername || payModalData.customerName || "Pelanggan";
-    const tId = payModalData.trxid || payModalData.trxId || payModalData.id;
-
     try {
-      const financeRecord = {
-        id: "INC-" + Date.now(),
-        date: new Date().toISOString(),
-        type: "Masuk",
-        category: "Pelunasan Piutang / Bon",
-        description: `Pelunasan bon dari ${custName} (Trx: ${tId})`,
-        amount: payNum,
-      };
-      await supabase.from("tw_finances").insert([financeRecord]);
-
-      const savedFin = JSON.parse(localStorage.getItem("tw_purchase_history") || "[]");
-      localStorage.setItem("tw_purchase_history", JSON.stringify([financeRecord, ...savedFin]));
-    } catch (err) {
-      console.error("Gagal catat keuangan:", err);
+      const response = await fetch(`/api/debts/${encodeURIComponent(payModalData.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: payNum }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal mencatat pembayaran piutang.");
+        return;
+      }
+      const custName = payModalData.customername || payModalData.customerName || "Pelanggan";
+      const newRemaining = Number(result.data.remainingAmount ?? 0);
+      const newStatus = newRemaining <= 0 ? "Terbayar" : "Belum Lunas";
+      const msg = `✓ Pelunasan piutang Rp ${payNum.toLocaleString("id-ID")} untuk ${custName} berhasil disimpan! Status: ${newStatus}.`;
+      sessionStorage.setItem("piutang_success_msg", msg);
+      window.location.reload();
+    } catch {
+      alert("Koneksi gagal. Periksa saldo piutang sebelum mencoba kembali.");
     }
-
-    const msg = `✓ Pelunasan piutang Rp ${payNum.toLocaleString("id-ID")} untuk ${custName} berhasil disimpan! Status: ${newStatus}.`;
-    sessionStorage.setItem("piutang_success_msg", msg);
-    
-    window.location.reload();
   };
 
   return (
@@ -280,9 +211,10 @@ export default function PiutangPage() {
                   debts.map((item, idx) => {
                     const dateVal = item.date || item.created_at;
                     const { dueDate, diffDays } = getDueDateStatus(dateVal);
+                    const isCancelled = item.status === "Dibatalkan";
                     const isPaidOff = item.status === "Terbayar" || item.status === "Lunas";
-                    const isOverdue = diffDays < 0 && !isPaidOff;
-                    const isDueSoon = diffDays >= 0 && diffDays <= 2 && !isPaidOff;
+                    const isOverdue = diffDays < 0 && !isPaidOff && !isCancelled;
+                    const isDueSoon = diffDays >= 0 && diffDays <= 2 && !isPaidOff && !isCancelled;
                     
                     const tId = item.trxid || item.trxId || item.id;
                     const cName = item.customername || item.customerName || "Pelanggan";
@@ -309,12 +241,12 @@ export default function PiutangPage() {
                           )}
                         </td>
                         <td style={{ padding: "10px" }}>
-                          <span style={{ padding: "3px 8px", background: isPaidOff ? "#D1FAE5" : "#FEE2E2", color: isPaidOff ? "#065F46" : "#991B1B", borderRadius: "6px", fontSize: "0.75rem", fontWeight: "600" }}>
-                            {isPaidOff ? "Terbayar" : "Belum Lunas"}
+                          <span style={{ padding: "3px 8px", background: isCancelled ? "#F1F5F9" : isPaidOff ? "#D1FAE5" : "#FEE2E2", color: isCancelled ? "#475569" : isPaidOff ? "#065F46" : "#991B1B", borderRadius: "6px", fontSize: "0.75rem", fontWeight: "600" }}>
+                            {isCancelled ? "Dibatalkan" : isPaidOff ? "Terbayar" : "Belum Lunas"}
                           </span>
                         </td>
                         <td style={{ padding: "10px", textAlign: "center" }}>
-                          {!isPaidOff && (
+                          {!isPaidOff && !isCancelled && (
                             <button
                               type="button"
                               onClick={() => setPayModalData(item)}

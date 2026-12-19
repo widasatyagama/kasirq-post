@@ -1,33 +1,58 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { getSupabaseClient } from "@/lib/supabase";
+import { fetchAllPages } from "@/lib/supabase-pagination";
 
-const globalForPrisma = global as unknown as { prisma: PrismaClient };
-const prisma = globalForPrisma.prisma || new PrismaClient();
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  try {
+    const supabase = getSupabaseClient();
+    const data = await fetchAllPages((from, to) => supabase
+      .from("tw_purchases")
+      .select("*, supplier:tw_suppliers(*), items:tw_purchase_items(*, product:tw_products(*))")
+      .order("created_at", { ascending: false })
+      .range(from, to));
+    return NextResponse.json({ success: true, data });
+  } catch (error) {
+    console.error("GET purchases failed", error);
+    return NextResponse.json({ success: false, error: "Gagal mengambil riwayat pembelian dari database." }, { status: 500 });
+  }
+}
 
 export async function POST(request: Request) {
+  if (process.env.KASIRQ_PREVIEW_READ_ONLY === "true") return NextResponse.json({ success: false, error: "Preview sedang dalam mode hanya-baca." }, { status: 403 });
   try {
     const body = await request.json();
-    const { productId, qtyToAdd } = body;
-
-    if (!productId || !qtyToAdd || Number(qtyToAdd) <= 0) {
-      return NextResponse.json(
-        { success: false, error: "Produk dan jumlah stok tambahan harus valid" },
-        { status: 400 }
-      );
+    const rawItems = Array.isArray(body.items) ? body.items : [{ skuCode: body.skuCode ?? body.productId, quantity: body.quantity ?? body.qtyToAdd, unitCost: body.unitCost }];
+    if (!rawItems.length) return NextResponse.json({ success: false, error: "Item barang masuk wajib diisi." }, { status: 400 });
+    type PurchaseInputItem = { skuCode: string; quantity: number; unitCost: number | null };
+    const items: PurchaseInputItem[] = rawItems.map((item: Record<string, unknown>): PurchaseInputItem => ({
+      skuCode: String(item.skuCode ?? item.productId ?? "").trim(),
+      quantity: Number(item.quantity ?? item.qty ?? item.qtyToAdd),
+      unitCost: item.unitCost === undefined || item.unitCost === null || item.unitCost === "" ? null : Number(item.unitCost),
+    }));
+    if (items.some(item => !item.skuCode || !Number.isFinite(item.quantity) || item.quantity <= 0 || (item.unitCost !== null && (!Number.isFinite(item.unitCost) || item.unitCost < 0)))) {
+      return NextResponse.json({ success: false, error: "SKU, jumlah barang, atau harga modal tidak valid." }, { status: 400 });
     }
-
-    const updatedProduct = await prisma.product.update({
-      where: { id: Number(productId) },
-      data: {
-        stock: {
-          increment: Number(qtyToAdd),
-        },
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.rpc("kasirq_create_purchase", {
+      p_payload: {
+        invoiceNumber: typeof body.invoiceNumber === "string" ? body.invoiceNumber.trim() : "",
+        supplierId: typeof body.supplierId === "string" ? body.supplierId : null,
+        items,
       },
     });
-
-    return NextResponse.json({ success: true, data: updatedProduct });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    if (error) {
+      const message = error.message || "";
+      if (message.includes("DUPLICATE_INVOICE")) return NextResponse.json({ success: false, error: "Nomor invoice pembelian sudah digunakan." }, { status: 409 });
+      if (message.includes("PRODUCT_NOT_FOUND")) return NextResponse.json({ success: false, error: "SKU belum terdaftar atau tidak aktif. Daftarkan SKU terlebih dahulu; stok belum berubah." }, { status: 404 });
+      if (message.includes("SUPPLIER_NOT_FOUND")) return NextResponse.json({ success: false, error: "Supplier tidak ditemukan." }, { status: 404 });
+      if (message.includes("INVALID_ITEM") || message.includes("ITEMS_REQUIRED") || message.includes("INVALID_TOTAL")) return NextResponse.json({ success: false, error: "Data barang masuk tidak valid." }, { status: 400 });
+      throw error;
+    }
+    return NextResponse.json({ success: true, data }, { status: 201 });
+  } catch (error) {
+    console.error("POST purchases failed", error);
+    return NextResponse.json({ success: false, error: "Barang masuk gagal disimpan. Stok dan riwayat transaksi tidak berubah." }, { status: 500 });
   }
 }

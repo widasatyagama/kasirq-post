@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function PenjualanPage() {
   const [sales, setSales] = useState<any[]>([]);
@@ -19,25 +18,24 @@ export default function PenjualanPage() {
 
   const loadData = async () => {
     try {
-      // 1. Ambil data penjualan dari tw_sales_history
-      const { data: salesData, error: salesError } = await supabase
-        .from("tw_sales_history")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      // 2. Ambil data piutang dari tw_debts untuk cek status pelunasan terkini
-      const { data: debtData } = await supabase.from("tw_debts").select("*");
-
-      if (!salesError && salesData) {
-        processAndSetSales(salesData, debtData || []);
-        localStorage.setItem("tw_sales_history", JSON.stringify(salesData));
-        if (debtData) {
-          localStorage.setItem("kasirq_piutang", JSON.stringify(debtData));
-        }
-      } else {
-        fallbackLoadLocal();
-      }
-    } catch (e) {
+      const [salesResponse, debtsResponse] = await Promise.all([
+        fetch("/api/sales", { cache: "no-store" }),
+        fetch("/api/debts", { cache: "no-store" }),
+      ]);
+      const salesResult = await salesResponse.json();
+      const debtsResult = await debtsResponse.json();
+      if (!salesResponse.ok || !salesResult.success || !debtsResponse.ok || !debtsResult.success) throw new Error("Gagal memuat penjualan.");
+      const salesData = (salesResult.data || []).map((s: any) => ({
+        ...s,
+        total: Number(s.total ?? s.totalAmount ?? 0),
+        customer_name: s.customerName,
+        payment_method: s.paymentMethod,
+      }));
+      const debtData = debtsResult.data || [];
+      processAndSetSales(salesData, debtData);
+      localStorage.setItem("tw_sales_history", JSON.stringify(salesData));
+      localStorage.setItem("kasirq_piutang", JSON.stringify(debtData));
+    } catch {
       fallbackLoadLocal();
     }
 
@@ -58,24 +56,23 @@ export default function PenjualanPage() {
   const processAndSetSales = (parsedSales: any[], parsedDebts: any[]) => {
     const normalized = parsedSales.map((s: any) => {
       const statusText = (s.status || "").toLowerCase();
+      const isCancelled = statusText === "cancelled" || statusText === "dibatalkan";
       const isBon = statusText.includes("bon") || statusText.includes("piutang") || statusText.includes("unpaid");
       const isTransfer = statusText.includes("transfer");
 
-      // Cek apakah transaksi bon ini sudah dilunasi di tabel tw_debts
-      const matchingDebt = parsedDebts.find((d: any) => d.trxid === s.id || d.trxId === s.id || d.id === s.id);
-      const isPaidOff = matchingDebt && (matchingDebt.status === "Terbayar" || matchingDebt.status === "Lunas" || Number(matchingDebt.remainingamount ?? matchingDebt.remainingAmount ?? 0) <= 0);
+      // Match by invoice/transaction ID, never by customer name.
+      const matchingDebt = parsedDebts.find((d: any) => d.trxid === s.id || d.trxId === s.id);
+      const total = Number(s.total ?? 0);
+      const paid = Number(matchingDebt?.paidamount ?? matchingDebt?.paidAmount ?? s.pay ?? 0);
+      const remaining = Number(matchingDebt?.remainingamount ?? matchingDebt?.remainingAmount ?? Math.max(0, total - paid));
+      const isPaidOff = isBon && (matchingDebt?.status === "Terbayar" || matchingDebt?.status === "Lunas" || remaining <= 0);
 
       let resolvedMethod = "tunai";
-      if (isBon) {
-        resolvedMethod = isPaidOff ? "terbayar" : "bon";
-      } else if (isTransfer) {
-        resolvedMethod = "transfer";
-      }
+      if (isCancelled) resolvedMethod = "dibatalkan";
+      else if (isBon) resolvedMethod = isPaidOff ? "terbayar" : "bon";
+      else if (isTransfer) resolvedMethod = "transfer";
 
-      return {
-        ...s,
-        paymentMethod: resolvedMethod
-      };
+      return { ...s, paymentMethod: resolvedMethod, paidAmount: paid, remainingAmount: remaining };
     });
     setSales(normalized);
   };
@@ -95,37 +92,18 @@ export default function PenjualanPage() {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
+    const handleStorageChange = () => void loadData();
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
-    const handleStorageChange = () => loadData();
     window.addEventListener("storage", handleStorageChange);
-
-    // Supabase Realtime Subscription untuk riwayat penjualan & piutang
-    const channelSales = supabase
-      .channel("public:tw_sales_history_penjualan_v2")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_sales_history" }, () => {
-        loadData();
-      })
-      .subscribe();
-
-    const channelDebts = supabase
-      .channel("public:tw_debts_penjualan_sync")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_debts" }, () => {
-        loadData();
-      })
-      .subscribe();
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("storage", handleStorageChange);
-      supabase.removeChannel(channelSales);
-      supabase.removeChannel(channelDebts);
     };
   }, []);
 
@@ -136,10 +114,15 @@ export default function PenjualanPage() {
 
   const totalBonSales = sales
     .filter((s) => s.paymentMethod === "bon")
-    .reduce((sum, s) => sum + (s.total || 0), 0);
+    .reduce((sum, s) => sum + Number(s.remainingAmount ?? s.total ?? 0), 0);
+  const totalSalesAmount = sales
+    .filter((s) => s.paymentMethod !== "dibatalkan")
+    .reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
 
   // Fungsi Share Struk ke WhatsApp
   const handleShareWhatsApp = (sale: any) => {
+    const isCancelled = sale.paymentMethod === "dibatalkan";
+    if (isCancelled) { alert("Transaksi yang sudah dibatalkan tidak dapat dibagikan sebagai nota aktif."); return; }
     const isBon = sale.paymentMethod === "bon";
     const isTerbayar = sale.paymentMethod === "terbayar";
     let text = `*STRUK PENJUALAN - ${storeInfo.name.toUpperCase()}*\n`;
@@ -225,7 +208,7 @@ export default function PenjualanPage() {
 
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #D97706", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
             <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Akumulasi Seluruh Penjualan</span>
-            <strong style={{ fontSize: "1.4rem", color: "#D97706", fontWeight: "700" }}>Rp {(totalCashSales + totalBonSales).toLocaleString("id-ID")}</strong>
+            <strong style={{ fontSize: "1.4rem", color: "#D97706", fontWeight: "700" }}>Rp {totalSalesAmount.toLocaleString("id-ID")}</strong>
             <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Dari {sales.length} total transaksi</span>
           </div>
 
@@ -260,6 +243,7 @@ export default function PenjualanPage() {
                     const isBon = sale.paymentMethod === "bon";
                     const isTerbayar = sale.paymentMethod === "terbayar";
                     const isTransfer = sale.paymentMethod === "transfer";
+                    const isCancelled = sale.paymentMethod === "dibatalkan";
                     
                     return (
                       <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
@@ -285,12 +269,12 @@ export default function PenjualanPage() {
                             borderRadius: "6px", 
                             fontSize: "0.75rem", 
                             fontWeight: "600",
-                            background: isBon ? "#FEE2E2" : isTerbayar ? "#D1FAE5" : isTransfer ? "#E0F2FE" : "#D1FAE5", 
-                            color: isBon ? "#991B1B" : isTerbayar ? "#065F46" : isTransfer ? "#0369A1" : "#065F46",
-                            border: isBon ? "1px solid #FCA5A5" : isTerbayar ? "1px solid #A7F3D0" : isTransfer ? "1px solid #BAE6FD" : "1px solid #A7F3D0",
+                            background: isCancelled ? "#F1F5F9" : isBon ? "#FEE2E2" : isTerbayar ? "#D1FAE5" : isTransfer ? "#E0F2FE" : "#D1FAE5", 
+                            color: isCancelled ? "#475569" : isBon ? "#991B1B" : isTerbayar ? "#065F46" : isTransfer ? "#0369A1" : "#065F46",
+                            border: isCancelled ? "1px solid #CBD5E1" : isBon ? "1px solid #FCA5A5" : isTerbayar ? "1px solid #A7F3D0" : isTransfer ? "1px solid #BAE6FD" : "1px solid #A7F3D0",
                             display: "inline-block"
                           }}>
-                            {isBon ? "NOTA: BON / PIUTANG" : isTerbayar ? "NOTA: TERBAYAR (LUNAS)" : isTransfer ? "NOTA: TRANSFER" : "NOTA: TUNAI"}
+                            {isCancelled ? "NOTA: DIBATALKAN" : isBon ? "NOTA: BON / PIUTANG" : isTerbayar ? "NOTA: TERBAYAR (LUNAS)" : isTransfer ? "NOTA: TRANSFER" : "NOTA: TUNAI"}
                           </span>
                           {sale.customerName && (
                             <div style={{ fontSize: "0.75rem", color: "#0284C7", marginTop: "6px", fontWeight: "600" }}>
@@ -302,7 +286,7 @@ export default function PenjualanPage() {
                         <td style={{ padding: "10px", verticalAlign: "top", fontSize: "0.82rem" }}>
                           {isBon ? (
                             <div style={{ color: "#DC2626", fontWeight: "600" }}>
-                              Masuk Piutang: Rp {(sale.total || 0).toLocaleString("id-ID")}
+                              Sisa Piutang: Rp {Number(sale.remainingAmount ?? sale.total ?? 0).toLocaleString("id-ID")}
                             </div>
                           ) : (
                             <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
@@ -369,10 +353,10 @@ export default function PenjualanPage() {
                   borderRadius: "6px", 
                   fontSize: "0.75rem", 
                   fontWeight: "600", 
-                  background: selectedSale.paymentMethod === "bon" ? "#FEE2E2" : "#D1FAE5", 
-                  color: selectedSale.paymentMethod === "bon" ? "#991B1B" : "#065F46" 
+                  background: selectedSale.paymentMethod === "dibatalkan" ? "#F1F5F9" : selectedSale.paymentMethod === "bon" ? "#FEE2E2" : "#D1FAE5", 
+                  color: selectedSale.paymentMethod === "dibatalkan" ? "#475569" : selectedSale.paymentMethod === "bon" ? "#991B1B" : "#065F46" 
                 }}>
-                  {selectedSale.paymentMethod === "bon" ? "STATUS: BON / PIUTANG" : "STATUS: LUNAS / TERBAYAR"}
+                  {selectedSale.paymentMethod === "dibatalkan" ? "STATUS: DIBATALKAN" : selectedSale.paymentMethod === "bon" ? "STATUS: BON / PIUTANG" : "STATUS: LUNAS / TERBAYAR"}
                 </span>
               </div>
               {selectedSale.customerName && (
