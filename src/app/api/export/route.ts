@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/supabase";
+import { fetchAllPages } from "@/lib/supabase-pagination";
 
 const csv = (value: unknown) => {
   const raw = String(value ?? "");
@@ -16,23 +17,19 @@ export async function GET(request: Request) {
     let rows: string[] = [];
     let filename = "export.csv";
     if (type === "products") {
-      const { data, error } = await supabase.from("tw_products").select("*").order("name");
-      if (error) throw error;
+      const data = await fetchAllPages((from, to) => supabase.from("tw_products").select("*").order("name").range(from, to));
       filename = `Data_Barang_${Date.now()}.csv`;
       rows = [["SKU","Nama Barang","Kategori","Harga Beli","Harga Retail","Harga Grosir","Stok","Satuan","Status"].map(csv).join(","), ...(data ?? []).map(p => [p.skuCode,p.name,p.category,p.buyPrice,p.retailPrice,p.wholesalePrice,p.stock,p.unit,p.status].map(csv).join(","))];
     } else if (type === "sales") {
-      const { data, error } = await supabase.from("tw_sales_history").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
+      const data = await fetchAllPages((from, to) => supabase.from("tw_sales_history").select("*").order("created_at", { ascending: false }).range(from, to));
       filename = `Data_Penjualan_${Date.now()}.csv`;
       rows = [["ID","Tanggal","Pelanggan","Metode","Total","Dibayar","Kembalian","Status"].map(csv).join(","), ...(data ?? []).map(s => [s.id,s.date,s.customername,s.paymentmethod,s.total,s.pay,s.change,s.status].map(csv).join(","))];
     } else if (type === "customers") {
-      const { data, error } = await supabase.from("tw_customers").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
+      const data = await fetchAllPages((from, to) => supabase.from("tw_customers").select("*").order("created_at", { ascending: false }).range(from, to));
       filename = `Data_Pelanggan_${Date.now()}.csv`;
       rows = [["ID","Nama Pelanggan","No Telepon","Alamat"].map(csv).join(","), ...(data ?? []).map(c => [c.id,c.name,c.phone,c.address].map(csv).join(","))];
     } else if (type === "finances") {
-      const { data, error } = await supabase.from("tw_finances").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
+      const data = await fetchAllPages((from, to) => supabase.from("tw_finances").select("*").order("created_at", { ascending: false }).range(from, to));
       filename = `Data_Keuangan_${Date.now()}.csv`;
       rows = [["ID","Tanggal","Jenis","Kategori","Nominal","Keterangan","Sumber Modul","ID Sumber"].map(csv).join(","), ...(data ?? []).map(f => [f.id,f.date,f.type,f.category,f.amount,f.description,f.source_type,f.source_id].map(csv).join(","))];
     } else {
