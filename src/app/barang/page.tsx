@@ -8,6 +8,14 @@ export default function BarangPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editData, setEditData] = useState<any>(null);
+  const [stockModalProduct, setStockModalProduct] = useState<any>(null);
+  const [stockMovements, setStockMovements] = useState<any[]>([]);
+  const [stockLoading, setStockLoading] = useState(false);
+  const [stockSaving, setStockSaving] = useState(false);
+  const [stockType, setStockType] = useState<"IN" | "OUT" | "ADJUSTMENT">("IN");
+  const [stockAmount, setStockAmount] = useState<number | "">("");
+  const [stockNote, setStockNote] = useState("");
+  const [stockError, setStockError] = useState("");
 
   // Form State
   const [skuCode, setSkuCode] = useState("");
@@ -132,6 +140,57 @@ export default function BarangPage() {
     }
   };
 
+  const openStockHistory = async (product: any) => {
+    setStockModalProduct(product);
+    setStockMovements([]);
+    setStockError("");
+    setStockType("IN");
+    setStockAmount("");
+    setStockNote("");
+    setStockLoading(true);
+    try {
+      const response = await fetch("/api/products/" + encodeURIComponent(product.skuCode) + "/stock", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.movements)) throw new Error(result.error || "Riwayat stok gagal dimuat.");
+      setStockMovements(result.movements);
+    } catch (error) {
+      setStockError(error instanceof Error ? error.message : "Riwayat stok gagal dimuat.");
+    } finally {
+      setStockLoading(false);
+    }
+  };
+
+  const submitStockMovement = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!stockModalProduct || stockAmount === "" || !Number.isFinite(Number(stockAmount)) || Number(stockAmount) < 0 || (stockType !== "ADJUSTMENT" && Number(stockAmount) <= 0)) {
+      setStockError(stockType === "ADJUSTMENT" ? "Target stok harus nol atau lebih." : "Jumlah stok harus lebih besar dari nol.");
+      return;
+    }
+    setStockSaving(true);
+    setStockError("");
+    try {
+      const response = await fetch("/api/products/" + encodeURIComponent(stockModalProduct.skuCode) + "/stock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: stockType,
+          ...(stockType === "ADJUSTMENT" ? { targetStock: Number(stockAmount) } : { quantity: Number(stockAmount) }),
+          note: stockNote.trim(),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.success === false) throw new Error(result.error || "Perubahan stok gagal disimpan.");
+      await loadProducts();
+      await openStockHistory(stockModalProduct);
+      setStockAmount("");
+      setStockNote("");
+    } catch (error) {
+      setStockError(error instanceof Error ? error.message : "Perubahan stok gagal disimpan.");
+    } finally {
+      setStockSaving(false);
+    }
+  };
+
   const filteredProducts = products.filter((p) =>
     (p.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
     (p.skuCode || "").toLowerCase().includes(searchQuery.toLowerCase())
@@ -239,7 +298,14 @@ export default function BarangPage() {
                       <td style={{ padding: "10px", color: "#475569", fontWeight: "500" }}>Rp {Number(p.buyPrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {Number(p.retailPrice || p.sellPrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {Number(p.wholesalePrice || 0).toLocaleString("id-ID")}</td>
-                      <td style={{ padding: "10px", textAlign: "center", display: "flex", justifyContent: "center", gap: "6px" }}>
+                      <td style={{ padding: "10px", textAlign: "center", display: "flex", justifyContent: "center", gap: "6px", flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          onClick={() => openStockHistory(p)}
+                          style={{ padding: "4px 10px", background: "#0F766E", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
+                        >
+                          Stok
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(p)}
@@ -265,6 +331,53 @@ export default function BarangPage() {
         </div>
 
       </div>
+
+      {stockModalProduct && (
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2100, padding: 16 }}>
+          <div style={{ width: "100%", maxWidth: 680, maxHeight: "90vh", overflowY: "auto", background: "#fff", border: "1px solid #CBD5E1", borderRadius: 12, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+              <div>
+                <h2 style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: 700 }}>Riwayat & Penyesuaian Stok</h2>
+                <p style={{ margin: "4px 0 0", color: "#64748B", fontSize: "0.8rem" }}>{stockModalProduct.name} · {stockModalProduct.skuCode} · Stok saat ini: {stockModalProduct.stock} {stockModalProduct.unit || "kg"}</p>
+              </div>
+              <button type="button" onClick={() => setStockModalProduct(null)} style={{ border: 0, background: "transparent", color: "#64748B", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
+            </div>
+            {stockError && <div role="alert" style={{ padding: 10, borderRadius: 8, color: "#991B1B", background: "#FEF2F2", border: "1px solid #FECACA", fontSize: "0.82rem" }}>{stockError}</div>}
+            <form onSubmit={submitStockMovement} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, alignItems: "end" }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.8rem" }}>Jenis mutasi
+                <select value={stockType} onChange={e => setStockType(e.target.value as "IN" | "OUT" | "ADJUSTMENT")} style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 6, background: "#fff" }}>
+                  <option value="IN">Stok masuk</option><option value="OUT">Stok keluar</option><option value="ADJUSTMENT">Sesuaikan ke stok aktual</option>
+                </select>
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.8rem" }}>{stockType === "ADJUSTMENT" ? "Target stok akhir" : "Jumlah"}
+                <input type="number" min="0" step="0.01" value={stockAmount} onChange={e => setStockAmount(e.target.value === "" ? "" : Number(e.target.value))} required style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 6 }} />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.8rem" }}>Catatan
+                <input value={stockNote} onChange={e => setStockNote(e.target.value)} maxLength={180} placeholder="Opsional" style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 6 }} />
+              </label>
+              <button type="submit" disabled={stockSaving} style={{ padding: "10px 14px", background: stockSaving ? "#94A3B8" : "#0F766E", color: "#fff", border: 0, borderRadius: 6, fontWeight: 600, cursor: stockSaving ? "wait" : "pointer" }}>{stockSaving ? "Menyimpan..." : "Simpan Mutasi"}</button>
+            </form>
+            <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 12 }}>
+              <h3 style={{ margin: "0 0 8px", color: "#0F172A", fontSize: "0.88rem", fontWeight: 700 }}>Riwayat Mutasi</h3>
+              {stockLoading ? <p style={{ color: "#64748B", fontSize: "0.82rem" }}>Memuat riwayat...</p> : stockMovements.length === 0 ? <p style={{ color: "#64748B", fontSize: "0.82rem" }}>Belum ada riwayat mutasi stok.</p> : (
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
+                    <thead><tr style={{ textAlign: "left", color: "#475569", borderBottom: "1px solid #CBD5E1" }}><th style={{ padding: 8 }}>Tanggal</th><th style={{ padding: 8 }}>Jenis</th><th style={{ padding: 8 }}>Perubahan</th><th style={{ padding: 8 }}>Sumber / Catatan</th></tr></thead>
+                    <tbody>{stockMovements.map((movement, index) => (
+                      <tr key={movement.id || index} style={{ borderBottom: "1px solid #F1F5F9" }}>
+                        <td style={{ padding: 8, whiteSpace: "nowrap" }}>{movement.created_at ? new Date(movement.created_at).toLocaleString("id-ID") : "-"}</td>
+                        <td style={{ padding: 8 }}>{movement.type || "-"}</td>
+                        <td style={{ padding: 8, fontWeight: 600, color: Number(movement.quantity) < 0 ? "#B91C1C" : "#047857" }}>{Number(movement.quantity || 0).toLocaleString("id-ID")} {stockModalProduct.unit || ""}</td>
+                        <td style={{ padding: 8, maxWidth: 240, overflowWrap: "anywhere" }}>{movement.note || movement.source_type || "-"}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL TAMBAH / EDIT BARANG */}
       {modalOpen && (
