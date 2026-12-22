@@ -85,6 +85,7 @@ export async function POST(request: Request) {
     const payload = {
       invoiceNo,
       customerName,
+      customerId,
       paymentMethod,
       pay: Number(pay),
       total: body.total === undefined ? undefined : Number(body.total),
@@ -106,6 +107,8 @@ export async function POST(request: Request) {
       const message = error.message ?? "";
       if (message.includes("DUPLICATE_INVOICE")) return NextResponse.json({ success: false, error: "Nomor transaksi sudah digunakan." }, { status: 409 });
       if (message.includes("INSUFFICIENT_STOCK")) return NextResponse.json({ success: false, error: "Stok tidak mencukupi. Periksa kembali stok produk." }, { status: 409 });
+      if (message.includes("CUSTOMER_NOT_FOUND")) return NextResponse.json({ success: false, error: "Pelanggan yang dipilih tidak ditemukan." }, { status: 400 });
+      if (message.includes("CUSTOMER_REQUIRED")) return NextResponse.json({ success: false, error: "Transaksi piutang wajib menggunakan pelanggan terdaftar." }, { status: 400 });
       if (message.includes("PRODUCT_NOT_FOUND")) return NextResponse.json({ success: false, error: "Satu atau lebih SKU tidak ditemukan atau sudah nonaktif." }, { status: 409 });
       if (message.includes("TOTAL_MISMATCH")) return NextResponse.json({ success: false, error: "Harga atau total keranjang berubah. Muat ulang produk dan periksa transaksi." }, { status: 409 });
       if (message.includes("PAYMENT_INSUFFICIENT")) return NextResponse.json({ success: false, error: "Pembayaran belum mencukupi total transaksi." }, { status: 400 });
@@ -117,10 +120,6 @@ export async function POST(request: Request) {
       throw error;
     }
 
-    if (customerId) {
-      const { error: linkError } = await supabase.from("tw_sales_history").update({ customer_id: customerId }).eq("id", invoiceNo);
-      if (linkError) throw linkError;
-    }
     return NextResponse.json({ success: true, data: { ...data, customerId, customerName, priceTier: customerPriceTier } }, { status: 201 });
   } catch (error) {
     console.error("POST /api/sales failed", error);
