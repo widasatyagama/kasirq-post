@@ -39,8 +39,13 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
     if (readError) throw readError;
     if (!customer) return NextResponse.json({ success: false, error: "Pelanggan tidak ditemukan." }, { status: 404 });
     const [sales, debts] = await Promise.all([
+      supabase.from("tw_sales_history").select("id", { count: "exact", head: true })
+        .or(`customer_id.eq.${id},customername.ilike.${customer.name.replace(/[%_]/g, "\\    const [sales, debts] = await Promise.all([
       supabase.from("tw_sales_history").select("id", { count: "exact", head: true }).ilike("customername", customer.name),
       supabase.from("tw_debts").select("id", { count: "exact", head: true }).ilike("customername", customer.name),
+    ]);")}`),
+      supabase.from("tw_debts").select("id", { count: "exact", head: true })
+        .ilike("customername", customer.name),
     ]);
     if (sales.error) throw sales.error;
     if (debts.error) throw debts.error;
