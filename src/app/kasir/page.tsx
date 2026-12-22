@@ -589,41 +589,9 @@ export default function KasirPage() {
 
             <form onSubmit={handleConfirmAddToCart} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               <div>
-                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "6px", fontWeight: "600" }}>Pilih Level Harga</label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                  <button
-                    type="button"
-                    onClick={() => setModalPriceType("retail")}
-                    style={{
-                      padding: "10px",
-                      borderRadius: "6px",
-                      border: modalPriceType === "retail" ? "2px solid #059669" : "1px solid #CBD5E1",
-                      background: modalPriceType === "retail" ? "#D1FAE5" : "#F8FAFC",
-                      color: modalPriceType === "retail" ? "#065F46" : "#475569",
-                      fontSize: "0.8rem",
-                      fontWeight: "600",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Retail: Rp {Number(selectedProduct.retailPrice || selectedProduct.sellPrice || 0).toLocaleString("id-ID")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModalPriceType("wholesale")}
-                    disabled
-                    style={{ display: "none",
-                      padding: "10px",
-                      borderRadius: "6px",
-                      border: modalPriceType === "wholesale" ? "2px solid #D97706" : "1px solid #CBD5E1",
-                      background: modalPriceType === "wholesale" ? "#FEF3C7" : "#F8FAFC",
-                      color: modalPriceType === "wholesale" ? "#92400E" : "#475569",
-                      fontSize: "0.8rem",
-                      fontWeight: "600",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Grosir: Rp {Number(selectedProduct.wholesalePrice || 0).toLocaleString("id-ID")}
-                  </button>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "6px", fontWeight: "600" }}>Skema Harga Aktif</label>
+                <div style={{ padding: "10px 12px", border: "1px solid #CBD5E1", borderRadius: 6, background: modalPriceType === "wholesale" ? "#FEF3C7" : "#D1FAE5", color: modalPriceType === "wholesale" ? "#92400E" : "#065F46", fontSize: "0.82rem", fontWeight: 700 }}>
+                  {modalPriceType === "wholesale" ? "Harga Grosir pelanggan terpilih" : "Harga Eceran"}
                 </div>
               </div>
 
