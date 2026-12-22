@@ -30,16 +30,14 @@ export async function PUT(request: Request, context: Context) {
     const { data: supplier, error: supplierError } = await supabase.from("tw_suppliers").select("id").eq("id", id).maybeSingle();
     if (supplierError) throw supplierError;
     if (!supplier) return NextResponse.json({ success: false, error: "Supplier tidak ditemukan." }, { status: 404 });
-    if (productIds.length) {
-      const { data: products, error: productsError } = await supabase.from("tw_products").select("skuCode").in("skuCode", productIds);
-      if (productsError) throw productsError;
-      if ((products ?? []).length !== productIds.length) return NextResponse.json({ success: false, error: "Satu atau lebih SKU tidak ditemukan." }, { status: 400 });
-    }
-    const { error: deleteError } = await supabase.from("tw_supplier_products").delete().eq("supplier_id", id);
-    if (deleteError) throw deleteError;
-    if (productIds.length) {
-      const { error: insertError } = await supabase.from("tw_supplier_products").insert(productIds.map((product_id: string) => ({ supplier_id: id, product_id })));
-      if (insertError) throw insertError;
+    const { error: saveError } = await supabase.rpc("kasirq_set_supplier_products", {
+      p_supplier_id: id,
+      p_product_ids: productIds,
+    });
+    if (saveError) {
+      if (saveError.message.includes("PRODUCT_NOT_FOUND")) return NextResponse.json({ success: false, error: "Satu atau lebih SKU tidak ditemukan." }, { status: 400 });
+      if (saveError.message.includes("SUPPLIER_NOT_FOUND")) return NextResponse.json({ success: false, error: "Supplier tidak ditemukan." }, { status: 404 });
+      throw saveError;
     }
     return NextResponse.json({ success: true, data: productIds });
   } catch (error) {
