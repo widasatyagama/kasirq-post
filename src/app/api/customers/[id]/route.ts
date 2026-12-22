@@ -38,18 +38,15 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
     const { data: customer, error: readError } = await supabase.from("tw_customers").select("id,name").eq("id", id).maybeSingle();
     if (readError) throw readError;
     if (!customer) return NextResponse.json({ success: false, error: "Pelanggan tidak ditemukan." }, { status: 404 });
-    const [sales, debts] = await Promise.all([
-      supabase.from("tw_sales_history").select("id", { count: "exact", head: true })
-        .or(`customer_id.eq.${id},customername.ilike.${customer.name.replace(/[%_]/g, "\\    const [sales, debts] = await Promise.all([
-      supabase.from("tw_sales_history").select("id", { count: "exact", head: true }).ilike("customername", customer.name),
-      supabase.from("tw_debts").select("id", { count: "exact", head: true }).ilike("customername", customer.name),
-    ]);")}`),
-      supabase.from("tw_debts").select("id", { count: "exact", head: true })
-        .ilike("customername", customer.name),
+    const [salesById, legacySales, debts] = await Promise.all([
+      supabase.from("tw_sales_history").select("id", { count: "exact", head: true }).eq("customer_id", id),
+      supabase.from("tw_sales_history").select("id", { count: "exact", head: true }).is("customer_id", null).eq("customername", customer.name),
+      supabase.from("tw_debts").select("id", { count: "exact", head: true }).eq("customername", customer.name),
     ]);
-    if (sales.error) throw sales.error;
+    if (salesById.error) throw salesById.error;
+    if (legacySales.error) throw legacySales.error;
     if (debts.error) throw debts.error;
-    if ((sales.count ?? 0) > 0 || (debts.count ?? 0) > 0) return NextResponse.json({ success: false, error: "Pelanggan memiliki riwayat transaksi/piutang. Data tidak dihapus agar histori tetap utuh." }, { status: 409 });
+    if ((salesById.count ?? 0) > 0 || (legacySales.count ?? 0) > 0 || (debts.count ?? 0) > 0) return NextResponse.json({ success: false, error: "Pelanggan memiliki riwayat transaksi/piutang. Data tidak dihapus agar histori tetap utuh." }, { status: 409 });
     const { error } = await supabase.from("tw_customers").delete().eq("id", id);
     if (error) throw error;
     return NextResponse.json({ success: true });
