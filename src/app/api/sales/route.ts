@@ -63,9 +63,23 @@ export async function POST(request: Request) {
     const paymentRaw = String(body.paymentMethod ?? body.status ?? "Tunai").toLowerCase();
     const paymentMethod = ["piutang", "bon"].includes(paymentRaw) ? "Piutang" :
       paymentRaw === "transfer" ? "Transfer" : "Tunai";
-    const customerName = typeof body.customerName === "string" && body.customerName.trim()
+    const supabase = getSupabaseClient();
+    let customerName = typeof body.customerName === "string" && body.customerName.trim()
       ? body.customerName.trim()
       : paymentMethod === "Piutang" ? "Pelanggan Bon" : "Umum / Tunai";
+    let customerId: string | null = null;
+    let customerPriceTier: "retail" | "wholesale" = "retail";
+    if (typeof body.customerId === "string" && body.customerId.trim()) {
+      const { data: customer, error: customerError } = await supabase.from("tw_customers").select("id,name,price_tier").eq("id", body.customerId.trim()).maybeSingle();
+      if (customerError) throw customerError;
+      if (!customer) return NextResponse.json({ success: false, error: "Pelanggan yang dipilih tidak ditemukan." }, { status: 400 });
+      customerId = customer.id;
+      customerName = customer.name;
+      customerPriceTier = customer.price_tier === "wholesale" ? "wholesale" : "retail";
+    }
+    if (paymentMethod === "Piutang" && !customerId) {
+      return NextResponse.json({ success: false, error: "Transaksi piutang wajib menggunakan pelanggan terdaftar." }, { status: 400 });
+    }
     const pay = body.pay ?? body.payAmount ?? 0;
 
     const payload = {
@@ -78,7 +92,7 @@ export async function POST(request: Request) {
       items: rawItems.map((item: any) => ({
         skuCode: item?.skuCode ?? item?.productId ?? item?.id,
         qty: item?.qty ?? item?.quantity,
-        priceMode: item?.priceMode === "wholesale" ? "wholesale" : "retail",
+        priceMode: customerPriceTier,
       })),
     };
 
@@ -87,7 +101,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Nominal pembayaran atau total tidak valid." }, { status: 400 });
     }
 
-    const supabase = getSupabaseClient();
     const { data, error } = await supabase.rpc("kasirq_create_sale", { p_payload: payload });
     if (error) {
       const message = error.message ?? "";
@@ -104,7 +117,7 @@ export async function POST(request: Request) {
       throw error;
     }
 
-    return NextResponse.json({ success: true, data }, { status: 201 });
+    if (customerId) {\n      const { error: linkError } = await supabase.from("tw_sales_history").update({ customer_id: customerId }).eq("id", invoiceNo);\n      if (linkError) throw linkError;\n    }\n    return NextResponse.json({ success: true, data: { ...data, customerId, customerName, priceTier: customerPriceTier } }, { status: 201 });
   } catch (error) {
     console.error("POST /api/sales failed", error);
     return NextResponse.json({ success: false, error: "Transaksi gagal. Periksa koneksi database dan coba kembali." }, { status: 500 });
