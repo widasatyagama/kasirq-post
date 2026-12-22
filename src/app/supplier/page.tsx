@@ -9,6 +9,10 @@ export default function SupplierPage() {
   const [phone, setPhone] = useState("");
   const [isOnline, setIsOnline] = useState(true);
   const [message, setMessage] = useState("");
+  const [products, setProducts] = useState<any[]>([]);
+  const [selectedSupplierId, setSelectedSupplierId] = useState("");
+  const [linkedProductIds, setLinkedProductIds] = useState<string[]>([]);
+  const [savingLinks, setSavingLinks] = useState(false);
 
   const loadSuppliers = async () => {
     try {
@@ -25,6 +29,7 @@ export default function SupplierPage() {
 
   useEffect(() => {
     void loadSuppliers();
+    fetch("/api/products", { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setProducts(r.data); }).catch(() => {});
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
@@ -36,7 +41,7 @@ export default function SupplierPage() {
     };
   }, []);
 
-  const handleAddSupplier = async (e: React.FormEvent) => {
+  useEffect(() => {\n    if (!selectedSupplierId) { setLinkedProductIds([]); return; }\n    fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setLinkedProductIds(r.data); }).catch(() => setLinkedProductIds([]));\n  }, [selectedSupplierId]);\n\n  const saveProductLinks = async () => {\n    if (!selectedSupplierId) return;\n    setSavingLinks(true);\n    try {\n      const response = await fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productIds: linkedProductIds }) });\n      const result = await response.json();\n      if (!response.ok || !result.success) throw new Error(result.error || "Gagal menyimpan hubungan barang.");\n      setMessage("Hubungan barang dan supplier berhasil disimpan.");\n    } catch (error) { alert(error instanceof Error ? error.message : "Gagal menyimpan hubungan barang."); }\n    finally { setSavingLinks(false); }\n  };\n\n  const handleAddSupplier = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) {
       alert("Nama dan nomor telepon wajib diisi!");
