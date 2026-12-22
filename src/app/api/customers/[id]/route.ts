@@ -20,6 +20,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       name,
       phone: typeof body.phone === "string" ? body.phone.trim() || null : existing.phone,
       address: typeof body.address === "string" ? body.address.trim() || null : existing.address,
+      price_tier: body.priceTier === "wholesale" ? "wholesale" : body.priceTier === "retail" ? "retail" : existing.price_tier || "retail",
     }).eq("id", id).select("*").single();
     if (error) throw error;
     return NextResponse.json({ success: true, data });
