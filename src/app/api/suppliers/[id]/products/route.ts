@@ -45,3 +45,20 @@ export async function PUT(request: Request, context: Context) {
     return NextResponse.json({ success: false, error: "Gagal menyimpan hubungan supplier dan barang." }, { status: 500 });
   }
 }
+
+export async function POST(request: Request, context: Context) {
+  if (process.env.KASIRQ_PREVIEW_READ_ONLY === "true") return NextResponse.json({ success: false, error: "Preview sedang dalam mode hanya-baca." }, { status: 403 });
+  try {
+    const { id } = await context.params;
+    const body = await request.json();
+    const productId = typeof body.productId === "string" ? body.productId.trim() : "";
+    if (!productId) return NextResponse.json({ success: false, error: "SKU wajib dipilih." }, { status: 400 });
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.from("tw_supplier_products").upsert({ supplier_id: id, product_id: productId }, { onConflict: "supplier_id,product_id", ignoreDuplicates: true });
+    if (error) throw error;
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("POST supplier product link failed", error);
+    return NextResponse.json({ success: false, error: "Gagal menghubungkan barang ke supplier." }, { status: 500 });
+  }
+}
