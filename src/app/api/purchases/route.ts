@@ -47,6 +47,7 @@ export async function POST(request: Request) {
       if (message.includes("DUPLICATE_INVOICE")) return NextResponse.json({ success: false, error: "Nomor invoice pembelian sudah digunakan." }, { status: 409 });
       if (message.includes("PRODUCT_NOT_FOUND")) return NextResponse.json({ success: false, error: "SKU belum terdaftar atau tidak aktif. Daftarkan SKU terlebih dahulu; stok belum berubah." }, { status: 404 });
       if (message.includes("SUPPLIER_NOT_FOUND")) return NextResponse.json({ success: false, error: "Supplier tidak ditemukan." }, { status: 404 });
+      if (message.includes("PRODUCT_NOT_LINKED_TO_SUPPLIER")) return NextResponse.json({ success: false, error: "SKU belum dihubungkan dengan supplier yang dipilih. Atur hubungan barang pada modul Supplier terlebih dahulu." }, { status: 409 });
       if (message.includes("INVALID_ITEM") || message.includes("ITEMS_REQUIRED") || message.includes("INVALID_TOTAL")) return NextResponse.json({ success: false, error: "Data barang masuk tidak valid." }, { status: 400 });
       throw error;
     }
