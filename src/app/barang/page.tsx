@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 
 export default function BarangPage() {
   const [products, setProducts] = useState<any[]>([]);
+  const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [isOnline, setIsOnline] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -46,6 +48,7 @@ export default function BarangPage() {
 
   useEffect(() => {
     loadProducts();
+    fetch("/api/suppliers", { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setSuppliers(r.data); }).catch(() => {});
 
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
@@ -69,6 +72,7 @@ export default function BarangPage() {
     setWholesalePrice("");
     setStock("");
     setUnit("kg");
+    setSelectedSupplierId("");
     setModalOpen(true);
   };
 
@@ -82,6 +86,7 @@ export default function BarangPage() {
     setWholesalePrice(prod.wholesalePrice || "");
     setStock(prod.stock || "");
     setUnit(prod.unit || "kg");
+    setSelectedSupplierId(prod.suppliers?.[0]?.id || "");
     setModalOpen(true);
   };
 
@@ -117,6 +122,11 @@ export default function BarangPage() {
       if (!response.ok || !result.success) {
         alert(result.error || "Gagal menyimpan produk.");
         return;
+      }
+      if (selectedSupplierId) {
+        const linkResponse = await fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId: skuCode.trim() }) });
+        const linkResult = await linkResponse.json();
+        if (!linkResponse.ok || !linkResult.success) throw new Error(linkResult.error || "Produk tersimpan, tetapi hubungan supplier gagal disimpan.");
       }
       setModalOpen(false);
       await loadProducts();
@@ -275,6 +285,7 @@ export default function BarangPage() {
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
                   <th style={{ padding: "10px", fontWeight: "600" }}>SKU / Kategori</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Nama Barang</th>
+                  <th style={{ padding: "10px", fontWeight: "600" }}>Supplier</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Stok</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Harga Modal</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Harga Retail (R)</th>
@@ -285,7 +296,7 @@ export default function BarangPage() {
               <tbody>
                 {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ padding: "30px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
+                    <td colSpan={8} style={{ padding: "30px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
                       Belum ada data barang atau produk ditemukan.
                     </td>
                   </tr>
@@ -297,6 +308,7 @@ export default function BarangPage() {
                         <span style={{ color: "#64748B", fontSize: "0.75rem", fontWeight: "500" }}>{p.category || "Umum"}</span>
                       </td>
                       <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>{p.name}</td>
+                      <td style={{ padding: "10px", color: "#475569", fontWeight: "500" }}>{Array.isArray(p.suppliers) && p.suppliers.length ? p.suppliers.map((supplier: any) => supplier.name).join(", ") : "-"}</td>
                       <td style={{ padding: "10px", color: "#0F172A", fontWeight: "500" }}>{p.stock} {p.unit || "kg"}</td>
                       <td style={{ padding: "10px", color: "#475569", fontWeight: "500" }}>Rp {Number(p.buyPrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {Number(p.retailPrice || p.sellPrice || 0).toLocaleString("id-ID")}</td>
@@ -414,6 +426,15 @@ export default function BarangPage() {
                   style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
                   required
                 />
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Supplier Barang (opsional)</label>
+                <select value={selectedSupplierId} onChange={e => setSelectedSupplierId(e.target.value)} style={{ width: "100%", padding: "9px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem" }}>
+                  <option value="">Belum ditentukan</option>
+                  {suppliers.map(supplier => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+                </select>
+                <small style={{ display: "block", color: "#64748B", marginTop: 4 }}>Supplier ini akan ditambahkan ke daftar pemasok SKU. Pemasok lain tetap dipertahankan.</small>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
