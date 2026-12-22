@@ -130,8 +130,8 @@ export default function BarangPage() {
       }
       setModalOpen(false);
       await loadProducts();
-    } catch {
-      alert("Koneksi gagal. Produk belum disimpan ke server.");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Koneksi gagal. Periksa kembali penyimpanan barang dan hubungan supplier.");
     }
   };
 
