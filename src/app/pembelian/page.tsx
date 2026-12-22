@@ -15,6 +15,8 @@ export default function PembelianPage() {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [supplierId, setSupplierId] = useState("");
+  const [linkedSkuCodes, setLinkedSkuCodes] = useState<string[]>([]);
+  const [supplierLinksLoaded, setSupplierLinksLoaded] = useState(false);
   const [draft, setDraft] = useState<DraftItem[]>([{ skuCode: "", quantity: "1", unitCost: "" }]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -45,6 +47,19 @@ export default function PembelianPage() {
   }, []);
 
   useEffect(() => { void loadData(); }, [loadData]);
+
+  useEffect(() => {
+    setLinkedSkuCodes([]);
+    setSupplierLinksLoaded(false);
+    if (!supplierId) { setSupplierLinksLoaded(true); return; }
+    fetch(`/api/suppliers/${encodeURIComponent(supplierId)}/products`, { cache: "no-store" })
+      .then(r => r.json())
+      .then(r => { if (!r.success || !Array.isArray(r.data)) throw new Error("Hubungan supplier gagal dimuat."); setLinkedSkuCodes(r.data); })
+      .catch(e => setError(e instanceof Error ? e.message : "Hubungan supplier gagal dimuat."))
+      .finally(() => setSupplierLinksLoaded(true));
+  }, [supplierId]);
+
+  const availableProducts = supplierId ? products.filter(product => linkedSkuCodes.includes(product.skuCode)) : products;
 
   const total = useMemo(() => draft.reduce((sum, item) => {
     const product = products.find(p => p.skuCode === item.skuCode);
@@ -137,6 +152,7 @@ export default function PembelianPage() {
             </select>
           </label>
         </div>
+        {supplierId && supplierLinksLoaded && linkedSkuCodes.length === 0 && <p style={{ margin: 0, color: "#B45309", fontSize: "0.82rem" }}>Supplier ini belum dihubungkan dengan SKU. Atur hubungan barang melalui modul Supplier sebelum mencatat pembelian untuk supplier ini.</p>}
 
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 650, fontSize: "0.82rem" }}>
@@ -151,8 +167,8 @@ export default function PembelianPage() {
                 return <tr key={index}>
                   <td style={{ padding: 8, borderBottom: "1px solid #F1F5F9", minWidth: 250 }}>
                     <select required value={item.skuCode} onChange={e => updateItem(index, { skuCode: e.target.value, unitCost: "" })} style={{ width: "100%", padding: 9, border: "1px solid #CBD5E1", borderRadius: 6, background: "#fff", color: "#0F172A" }}>
-                      <option value="">Pilih SKU terdaftar</option>
-                      {products.map(p => <option key={p.skuCode} value={p.skuCode}>{p.skuCode} — {p.name} (stok: {p.stock} {p.unit})</option>)}
+                      <option value="">{supplierId && supplierLinksLoaded && linkedSkuCodes.length === 0 ? "Supplier belum memiliki barang terhubung" : "Pilih SKU terdaftar"}</option>
+                      {availableProducts.map(p => <option key={p.skuCode} value={p.skuCode}>{p.skuCode} — {p.name} (stok: {p.stock} {p.unit})</option>)}
                     </select>
                   </td>
                   <td style={{ padding: 8, borderBottom: "1px solid #F1F5F9" }}><input required type="number" min="0.0001" step="any" value={item.quantity} onChange={e => updateItem(index, { quantity: e.target.value })} style={{ width: 110, padding: 9, border: "1px solid #CBD5E1", borderRadius: 6, color: "#0F172A" }} /></td>
@@ -168,7 +184,7 @@ export default function PembelianPage() {
           <button type="button" onClick={() => setDraft(current => [...current, { skuCode: "", quantity: "1", unitCost: "" }])} style={{ padding: "9px 12px", border: "1px solid #CBD5E1", borderRadius: 7, background: "#F8FAFC", color: "#0F172A", fontWeight: 600 }}>+ Tambah SKU</button>
           <div style={{ textAlign: "right" }}><div style={{ color: "#64748B", fontSize: "0.78rem" }}>Estimasi total pembelian</div><strong style={{ color: "#0F172A", fontSize: "1.1rem" }}>{money(total)}</strong></div>
         </div>
-        <button type="submit" disabled={saving || loading || products.length === 0} style={{ padding: 12, border: 0, borderRadius: 8, background: saving || loading || products.length === 0 ? "#94A3B8" : "#059669", color: "#fff", fontWeight: 700, cursor: saving ? "wait" : "pointer" }}>{saving ? "Menyimpan..." : "Simpan Pembelian & Tambah Stok"}</button>
+        <button type="submit" disabled={saving || loading || products.length === 0 || (Boolean(supplierId) && (!supplierLinksLoaded || linkedSkuCodes.length === 0))} style={{ padding: 12, border: 0, borderRadius: 8, background: saving || loading || products.length === 0 || (Boolean(supplierId) && (!supplierLinksLoaded || linkedSkuCodes.length === 0)) ? "#94A3B8" : "#059669", color: "#fff", fontWeight: 700, cursor: saving ? "wait" : "pointer" }}>{saving ? "Menyimpan..." : "Simpan Pembelian & Tambah Stok"}</button>
       </form>
 
       <section className="tw-card" style={{ padding: 18, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 10 }}>
