@@ -295,6 +295,7 @@ export default function KasirPage() {
       change: paymentMethod === "cash" ? Number(changeAmount.toFixed(2)) : 0,
       status: transactionStatus,
       customerName: resolvedCustomer,
+      customerId: selectedCustomerId || null,
       paymentMethod,
     };
 
@@ -608,7 +609,8 @@ export default function KasirPage() {
                   <button
                     type="button"
                     onClick={() => setModalPriceType("wholesale")}
-                    style={{
+                    disabled
+                    style={{ display: "none",
                       padding: "10px",
                       borderRadius: "6px",
                       border: modalPriceType === "wholesale" ? "2px solid #D97706" : "1px solid #CBD5E1",
