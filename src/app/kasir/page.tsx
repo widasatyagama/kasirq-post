@@ -517,24 +517,21 @@ export default function KasirPage() {
 
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", color: paymentMethod === "piutang" ? "#DC2626" : "#334155", marginBottom: "4px", fontWeight: "600" }}>
-                Nama Pelanggan {paymentMethod === "piutang" ? "(Wajib untuk Bon)" : "(Opsional)"}
+                Pelanggan {paymentMethod === "piutang" ? "(Wajib untuk Bon)" : "(Opsional)"}
               </label>
-              <input
-                type="text"
-                placeholder="Masukkan nama pelanggan..."
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "10px 12px",
-                  background: paymentMethod === "piutang" ? "#FEF2F2" : "#FFFFFF",
-                  border: paymentMethod === "piutang" ? "1px solid #DC2626" : "1px solid #CBD5E1",
-                  borderRadius: "8px",
-                  color: "#0F172A",
-                  fontSize: "0.85rem",
-                  fontWeight: "500",
-                }}
-              />
+              <select value={selectedCustomerId} onChange={(e) => {
+                const id = e.target.value;
+                setSelectedCustomerId(id);
+                const customer = customers.find((entry) => entry.id === id);
+                setCustomerName(customer?.name || "");
+                const mode = customer?.price_tier === "wholesale" ? "wholesale" : "retail";
+                setModalPriceType(mode);
+                setCart(current => current.map(item => ({ ...item, priceMode: mode, sellPrice: getProductPrice(item, mode) })));
+              }} style={{ width: "100%", padding: "10px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem" }}>
+                <option value="">Pelanggan umum (harga eceran)</option>
+                {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} — {customer.price_tier === "wholesale" ? "Harga Grosir" : "Harga Eceran"}</option>)}
+              </select>
+              <small style={{ display: "block", marginTop: 4, color: "#64748B" }}>Skema harga otomatis mengikuti data pelanggan. Pelanggan umum memakai harga eceran.</small>
             </div>
 
             {paymentMethod === "cash" && (
