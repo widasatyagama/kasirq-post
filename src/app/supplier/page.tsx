@@ -41,7 +41,24 @@ export default function SupplierPage() {
     };
   }, []);
 
-  useEffect(() => {\n    if (!selectedSupplierId) { setLinkedProductIds([]); return; }\n    fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setLinkedProductIds(r.data); }).catch(() => setLinkedProductIds([]));\n  }, [selectedSupplierId]);\n\n  const saveProductLinks = async () => {\n    if (!selectedSupplierId) return;\n    setSavingLinks(true);\n    try {\n      const response = await fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productIds: linkedProductIds }) });\n      const result = await response.json();\n      if (!response.ok || !result.success) throw new Error(result.error || "Gagal menyimpan hubungan barang.");\n      setMessage("Hubungan barang dan supplier berhasil disimpan.");\n    } catch (error) { alert(error instanceof Error ? error.message : "Gagal menyimpan hubungan barang."); }\n    finally { setSavingLinks(false); }\n  };\n\n  const handleAddSupplier = async (e: React.FormEvent) => {
+  useEffect(() => {
+    if (!selectedSupplierId) { setLinkedProductIds([]); return; }
+    fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setLinkedProductIds(r.data); }).catch(() => setLinkedProductIds([]));
+  }, [selectedSupplierId]);
+
+  const saveProductLinks = async () => {
+    if (!selectedSupplierId) return;
+    setSavingLinks(true);
+    try {
+      const response = await fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productIds: linkedProductIds }) });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Gagal menyimpan hubungan barang.");
+      setMessage("Hubungan barang dan supplier berhasil disimpan.");
+    } catch (error) { alert(error instanceof Error ? error.message : "Gagal menyimpan hubungan barang."); }
+    finally { setSavingLinks(false); }
+  };
+
+  const handleAddSupplier = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) {
       alert("Nama dan nomor telepon wajib diisi!");
