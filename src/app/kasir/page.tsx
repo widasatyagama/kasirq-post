@@ -472,7 +472,8 @@ export default function KasirPage() {
                       <span style={{ fontSize: "0.75rem", color: "#475569", fontWeight: "500" }}>Qty: {item.qty} {item.unit || ""}</span>
                       <select
                         value={selectedCustomerId ? activeCustomerPriceMode : (item.priceMode || "retail")}
-                        disabled={Boolean(selectedCustomerId)}\n                        onChange={(e) => handleItemPriceModeChange(item.skuCode, e.target.value as "retail" | "wholesale")}
+                        disabled={true}
+                        onChange={(e) => handleItemPriceModeChange(item.skuCode, e.target.value as "retail" | "wholesale")}
                         style={{ fontSize: "0.75rem", padding: "2px 6px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "4px", color: "#0284C7", fontWeight: "600" }}
                       >
                         <option value="retail">Retail</option>
