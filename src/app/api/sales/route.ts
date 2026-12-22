@@ -117,7 +117,11 @@ export async function POST(request: Request) {
       throw error;
     }
 
-    if (customerId) {\n      const { error: linkError } = await supabase.from("tw_sales_history").update({ customer_id: customerId }).eq("id", invoiceNo);\n      if (linkError) throw linkError;\n    }\n    return NextResponse.json({ success: true, data: { ...data, customerId, customerName, priceTier: customerPriceTier } }, { status: 201 });
+    if (customerId) {
+      const { error: linkError } = await supabase.from("tw_sales_history").update({ customer_id: customerId }).eq("id", invoiceNo);
+      if (linkError) throw linkError;
+    }
+    return NextResponse.json({ success: true, data: { ...data, customerId, customerName, priceTier: customerPriceTier } }, { status: 201 });
   } catch (error) {
     console.error("POST /api/sales failed", error);
     return NextResponse.json({ success: false, error: "Transaksi gagal. Periksa koneksi database dan coba kembali." }, { status: 500 });
