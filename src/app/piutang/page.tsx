@@ -86,7 +86,7 @@ export default function PiutangPage() {
         return;
       }
       const custName = payModalData.customername || payModalData.customerName || "Pelanggan";
-      const newRemaining = Number(result.data.remainingAmount ?? 0);
+      const newRemaining = Number(result.data.remainingamount ?? result.data.remainingAmount ?? 0);
       const newStatus = newRemaining <= 0 ? "Terbayar" : "Belum Lunas";
       const msg = `✓ Pelunasan piutang Rp ${payNum.toLocaleString("id-ID")} untuk ${custName} berhasil disimpan! Status: ${newStatus}.`;
       sessionStorage.setItem("piutang_success_msg", msg);
