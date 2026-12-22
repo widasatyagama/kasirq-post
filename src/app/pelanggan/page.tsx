@@ -40,6 +40,21 @@ export default function PelangganPage() {
     };
   }, []);
 
+  const updatePriceTier = async (customer: any, nextTier: "retail" | "wholesale") => {
+    try {
+      const response = await fetch(`/api/customers/${encodeURIComponent(customer.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: customer.name, phone: customer.phone, address: customer.address, priceTier: nextTier }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Skema harga gagal diperbarui.");
+      await loadCustomers();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Skema harga gagal diperbarui.");
+    }
+  };
+
   const handleAddCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) {
@@ -192,7 +207,7 @@ export default function PelangganPage() {
                       <td style={{ padding: "10px", fontWeight: "600", color: "#0F172A" }}>{c.name}</td>
                       <td style={{ padding: "10px", color: "#64748B", fontWeight: "500" }}>{c.address || "-"}</td>
                       <td style={{ padding: "10px", color: "#0284C7", fontWeight: "600" }}>{c.phone || "-"}</td>
-                      <td style={{ padding: "10px", color: c.price_tier === "wholesale" ? "#B45309" : "#047857", fontWeight: "600" }}>{c.price_tier === "wholesale" ? "Harga Grosir" : "Harga Eceran"}</td>
+                      <td style={{ padding: "10px" }}><select value={c.price_tier === "wholesale" ? "wholesale" : "retail"} onChange={e => void updatePriceTier(c, e.target.value as "retail" | "wholesale")} style={{ padding: "6px 8px", border: "1px solid #CBD5E1", borderRadius: 6, color: c.price_tier === "wholesale" ? "#B45309" : "#047857", fontWeight: 600, background: "#fff" }}><option value="retail">Harga Eceran</option><option value="wholesale">Harga Grosir</option></select></td>
                     </tr>
                   ))
                 )}
