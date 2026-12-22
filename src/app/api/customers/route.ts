@@ -25,7 +25,8 @@ export async function POST(request: Request) {
     const { data: existing, error: findError } = await supabase.from("tw_customers").select("*").ilike("name", name).limit(1).maybeSingle();
     if (findError) throw findError;
     if (existing) return NextResponse.json({ success: true, data: existing, existing: true });
-    const record = { id: `CUST-${crypto.randomUUID()}`, name, phone: typeof body.phone === "string" ? body.phone.trim() : null, address: typeof body.address === "string" ? body.address.trim() : null };
+    const priceTier = body.priceTier === "wholesale" ? "wholesale" : "retail";
+    const record = { id: `CUST-${crypto.randomUUID()}`, name, price_tier: priceTier, phone: typeof body.phone === "string" ? body.phone.trim() : null, address: typeof body.address === "string" ? body.address.trim() : null };
     const { data, error } = await supabase.from("tw_customers").insert(record).select("*").single();
     if (error) throw error;
     return NextResponse.json({ success: true, data }, { status: 201 });
