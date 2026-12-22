@@ -26,6 +26,7 @@ export async function GET() {
       changeAmount: Number(sale.change ?? 0),
       change: Number(sale.change ?? 0),
       customerName: sale.customername ?? "Umum",
+      customerId: sale.customer_id ?? null,
       paymentMethod: sale.paymentmethod ?? "Tunai",
       status: sale.status ?? "COMPLETED",
       items: Array.isArray(sale.items) ? sale.items : [],
