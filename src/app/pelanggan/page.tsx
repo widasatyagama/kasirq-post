@@ -7,6 +7,7 @@ export default function PelangganPage() {
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
+  const [priceTier, setPriceTier] = useState<"retail" | "wholesale">("retail");
   const [isOnline, setIsOnline] = useState(true);
   const [message, setMessage] = useState("");
 
@@ -49,7 +50,7 @@ export default function PelangganPage() {
       const response = await fetch("/api/customers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), phone: phone.trim(), address: address.trim() || null }),
+        body: JSON.stringify({ name: name.trim(), phone: phone.trim(), address: address.trim() || null, priceTier }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
@@ -61,6 +62,7 @@ export default function PelangganPage() {
       setName("");
       setAddress("");
       setPhone("");
+      setPriceTier("retail");
       setTimeout(() => setMessage(""), 3000);
     } catch {
       alert("Koneksi gagal. Data belum tersimpan ke server.");
@@ -146,6 +148,15 @@ export default function PelangganPage() {
               />
             </div>
 
+            <div>
+              <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Skema Harga Pelanggan</label>
+              <select value={priceTier} onChange={(e) => setPriceTier(e.target.value as "retail" | "wholesale")} style={{ width: "100%", padding: "9px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem" }}>
+                <option value="retail">Harga Eceran</option>
+                <option value="wholesale">Harga Grosir</option>
+              </select>
+              <small style={{ display: "block", color: "#64748B", marginTop: 4 }}>Harga akan otomatis dipakai saat pelanggan dipilih di Kasir.</small>
+            </div>
+
             <button type="submit" className="tw-btn tw-btn-primary" style={{ padding: "12px", fontWeight: "600", marginTop: "8px", cursor: "pointer", background: "#059669", color: "#fff", border: "none", borderRadius: "8px", fontSize: "0.9rem" }}>
               Simpan Pelanggan
             </button>
@@ -165,12 +176,13 @@ export default function PelangganPage() {
                   <th style={{ padding: "10px", fontWeight: "600" }}>Nama Pelanggan</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Alamat</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>No. Telepon</th>
+                  <th style={{ padding: "10px", fontWeight: "600" }}>Skema Harga</th>
                 </tr>
               </thead>
               <tbody>
                 {customers.length === 0 ? (
                   <tr>
-                    <td colSpan={3} style={{ padding: "30px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
+                    <td colSpan={4} style={{ padding: "30px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
                       Belum ada data pelanggan terdaftar.
                     </td>
                   </tr>
@@ -180,6 +192,7 @@ export default function PelangganPage() {
                       <td style={{ padding: "10px", fontWeight: "600", color: "#0F172A" }}>{c.name}</td>
                       <td style={{ padding: "10px", color: "#64748B", fontWeight: "500" }}>{c.address || "-"}</td>
                       <td style={{ padding: "10px", color: "#0284C7", fontWeight: "600" }}>{c.phone || "-"}</td>
+                      <td style={{ padding: "10px", color: c.price_tier === "wholesale" ? "#B45309" : "#047857", fontWeight: "600" }}>{c.price_tier === "wholesale" ? "Harga Grosir" : "Harga Eceran"}</td>
                     </tr>
                   ))
                 )}
