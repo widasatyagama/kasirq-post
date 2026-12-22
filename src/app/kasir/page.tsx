@@ -10,6 +10,10 @@ export default function KasirPage() {
   const [payAmount, setPayAmount] = useState<number | "">("");
   const [paymentMethod, setPaymentMethod] = useState<string>("cash");
   const [customerName, setCustomerName] = useState("");
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId) || null;
+  const activeCustomerPriceMode: "retail" | "wholesale" = selectedCustomer?.price_tier === "wholesale" ? "wholesale" : "retail";
   const [isOnline, setIsOnline] = useState(true);
   const [message, setMessage] = useState("");
 
@@ -57,6 +61,7 @@ export default function KasirPage() {
 
   useEffect(() => {
     loadProducts();
+    fetch("/api/customers", { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setCustomers(r.data); }).catch(() => {});
 
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
@@ -138,7 +143,7 @@ export default function KasirPage() {
 
   const handleOpenModal = (product: any) => {
     setSelectedProduct(product);
-    setModalPriceType("retail");
+    setModalPriceType(activeCustomerPriceMode);
     setQtyMode("1");
     setCustomQty("1");
     setIsModalOpen(true);
@@ -272,14 +277,14 @@ export default function KasirPage() {
       alert("Nominal pembayaran tunai kurang dari total belanja!");
       return;
     }
-    if (paymentMethod === "piutang" && !customerName.trim()) {
+    if (paymentMethod === "piutang" && !selectedCustomerId) {
       alert("Mohon masukkan nama pelanggan untuk transaksi Bon (Piutang)!");
       return;
     }
 
     const transactionStatus = paymentMethod === "transfer" ? "Transfer" : paymentMethod === "piutang" ? "Bon" : "Tunai";
     const transactionId = "TRX-" + Date.now();
-    const resolvedCustomer = customerName.trim() || (paymentMethod === "piutang" ? "Pelanggan Bon" : "Umum / Tunai");
+    const resolvedCustomer = selectedCustomer?.name || customerName.trim() || (paymentMethod === "piutang" ? "Pelanggan Bon" : "Umum / Tunai");
     const paidAmount = paymentMethod === "cash" ? Number(payAmount) : paymentMethod === "transfer" ? totalCart : 0;
     const transaction = {
       id: transactionId,
@@ -313,6 +318,7 @@ export default function KasirPage() {
       setCart([]);
       setPayAmount("");
       setCustomerName("");
+      setSelectedCustomerId("");
       setTimeout(() => setMessage(""), 4000);
     } catch {
       alert("Koneksi gagal. Transaksi belum dipastikan tersimpan. Periksa riwayat sebelum mencoba kembali.");
@@ -464,8 +470,8 @@ export default function KasirPage() {
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
                       <span style={{ fontSize: "0.75rem", color: "#475569", fontWeight: "500" }}>Qty: {item.qty} {item.unit || ""}</span>
                       <select
-                        value={item.priceMode || "retail"}
-                        onChange={(e) => handleItemPriceModeChange(item.skuCode, e.target.value as "retail" | "wholesale")}
+                        value={selectedCustomerId ? activeCustomerPriceMode : (item.priceMode || "retail")}
+                        disabled={Boolean(selectedCustomerId)}\n                        onChange={(e) => handleItemPriceModeChange(item.skuCode, e.target.value as "retail" | "wholesale")}
                         style={{ fontSize: "0.75rem", padding: "2px 6px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "4px", color: "#0284C7", fontWeight: "600" }}
                       >
                         <option value="retail">Retail</option>
