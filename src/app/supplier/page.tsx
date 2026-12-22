@@ -207,6 +207,23 @@ export default function SupplierPage() {
           </div>
         </div>
 
+        <div className="tw-card" style={{ gridColumn: "1 / -1", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "12px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
+          <h3 style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: 700 }}>Hubungkan Barang ke Supplier</h3>
+          <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.82rem" }}>Pilih supplier
+            <select value={selectedSupplierId} onChange={e => setSelectedSupplierId(e.target.value)} style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A", background: "#fff" }}>
+              <option value="">Pilih supplier</option>
+              {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          {selectedSupplierId && <div style={{ maxHeight: 280, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 8 }}>
+            {products.map(product => <label key={product.skuCode} style={{ display: "flex", alignItems: "center", gap: 8, padding: 9, border: "1px solid #E2E8F0", borderRadius: 7, color: "#334155", fontSize: "0.82rem" }}>
+              <input type="checkbox" checked={linkedProductIds.includes(product.skuCode)} onChange={e => setLinkedProductIds(current => e.target.checked ? [...current, product.skuCode] : current.filter(id => id !== product.skuCode))} />
+              <span><strong>{product.skuCode}</strong> — {product.name}</span>
+            </label>)}
+          </div>}
+          <button type="button" disabled={!selectedSupplierId || savingLinks} onClick={() => void saveProductLinks()} style={{ alignSelf: "flex-start", padding: "10px 14px", border: 0, borderRadius: 7, background: !selectedSupplierId || savingLinks ? "#94A3B8" : "#059669", color: "#fff", fontWeight: 600 }}>{savingLinks ? "Menyimpan..." : "Simpan Hubungan Barang"}</button>
+          <small style={{ color: "#64748B" }}>Satu supplier dapat memasok banyak SKU dan satu SKU dapat dihubungkan ke beberapa supplier.</small>
+        </div>
       </div>
     </div>
   );
