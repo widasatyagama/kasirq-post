@@ -25,7 +25,11 @@ export async function GET() {
     const supplierMap = new Map<string, Array<{ id: string; name: string }>>();
     for (const link of links) {
       const current = supplierMap.get(link.product_id) || [];
-      if (link.supplier) current.push(link.supplier as { id: string; name: string });
+      for (const supplier of link.supplier ?? []) {
+        if (supplier?.id && supplier?.name) {
+          current.push({ id: String(supplier.id), name: String(supplier.name) });
+        }
+      }
       supplierMap.set(link.product_id, current);
     }
 
