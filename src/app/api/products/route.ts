@@ -4,17 +4,18 @@ import { fetchAllPages } from "@/lib/supabase-pagination";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const supabase = getSupabaseClient();
-    const data = await fetchAllPages((from, to) =>
-      supabase
+    const includeArchived = new URL(request.url).searchParams.get("includeArchived") === "true";
+    const data = await fetchAllPages((from, to) => {
+      let query = supabase
         .from("tw_products")
         .select("*")
-        .eq("isactive", true)
-        .order("updated_at", { ascending: false })
-        .range(from, to)
-    );
+        .order("updated_at", { ascending: false });
+      if (!includeArchived) query = query.eq("isactive", true);
+      return query.range(from, to);
+    });
     const links = await fetchAllPages((from, to) =>
       supabase
         .from("tw_supplier_products")
