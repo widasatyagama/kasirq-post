@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { supabase } from "@/lib/supabase";
 
 export default function KodeBarangPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -26,59 +25,32 @@ export default function KodeBarangPage() {
 
   const loadProducts = async () => {
     try {
-      const { data, error } = await supabase.from("tw_products").select("*");
-      if (!error && data) {
-        setProducts(data);
-        localStorage.setItem("tw_products", JSON.stringify(data));
-      } else {
-        fallbackLoadLocal();
-      }
-    } catch (e) {
-      fallbackLoadLocal();
-    }
-  };
-
-  const fallbackLoadLocal = () => {
-    const saved = localStorage.getItem("tw_products");
-    if (saved) {
-      try {
-        setProducts(JSON.parse(saved));
-      } catch (e) {
-        setProducts([]);
-      }
+      const response = await fetch("/api/products", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error(result.error || "Gagal memuat produk.");
+      setProducts(result.data);
+      localStorage.setItem("tw_products", JSON.stringify(result.data));
+    } catch {
+      const saved = localStorage.getItem("tw_products");
+      if (saved) { try { setProducts(JSON.parse(saved)); } catch { setProducts([]); } }
     }
   };
 
   useEffect(() => {
-    loadProducts();
+    void loadProducts();
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
+    const handleStorageChange = () => void loadProducts();
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
-    const handleStorageChange = () => loadProducts();
     window.addEventListener("storage", handleStorageChange);
-
-    if (skuInputRef.current) {
-      skuInputRef.current.focus();
-    }
-
-    const channel = supabase
-      .channel("public:tw_products_kode")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_products" }, () => {
-        loadProducts();
-      })
-      .subscribe();
-
+    skuInputRef.current?.focus();
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("storage", handleStorageChange);
-      if (scannerRef.current) {
-        scannerRef.current.clear().catch(() => {});
-      }
-      supabase.removeChannel(channel);
+      if (scannerRef.current) scannerRef.current.clear().catch(() => {});
     };
   }, []);
 
@@ -126,114 +98,57 @@ export default function KodeBarangPage() {
     setSkuCode(val);
     const found = products.find((p) => (p.skuCode || p.skucode)?.toLowerCase() === val.trim().toLowerCase());
     if (found) {
-      setName(found.name || "");
-      setCategory(found.category || "Sembako");
-      setBuyPrice(found.buyPrice !== undefined ? found.buyPrice : (found.buyprice !== undefined ? found.buyprice : ""));
-      setRetailPrice(found.retailPrice !== undefined ? found.retailPrice : (found.retailprice !== undefined ? found.retailprice : ""));
-      setWholesalePrice(found.wholesalePrice !== undefined ? found.wholesalePrice : (found.wholesaleprice !== undefined ? found.wholesaleprice : ""));
-      setStock(found.stock !== undefined ? found.stock : "");
-      setUnit(found.unit || "kg");
-      setMessage(`ℹ️ SKU "${val}" sudah terdaftar. Mode Update aktif.`);
+      setMessage(`ℹ️ SKU "${val}" sudah terdaftar. Data hanya dapat diedit atau diarsipkan melalui modul Barang.`);
     } else {
       setMessage("");
     }
   };
 
-  const handleEditRow = (p: any) => {
-    setSkuCode(p.skuCode || p.skucode || "");
-    setName(p.name || "");
-    setCategory(p.category || "Sembako");
-    setBuyPrice(p.buyPrice !== undefined ? p.buyPrice : (p.buyprice !== undefined ? p.buyprice : ""));
-    setRetailPrice(p.retailPrice !== undefined ? p.retailPrice : (p.retailprice !== undefined ? p.retailprice : ""));
-    setWholesalePrice(p.wholesalePrice !== undefined ? p.wholesalePrice : (p.wholesaleprice !== undefined ? p.wholesaleprice : ""));
-    setStock(p.stock !== undefined ? p.stock : "");
-    setUnit(p.unit || "kg");
-    setMessage(`✏️ Mode Edit aktif untuk SKU: ${p.skuCode || p.skucode}`);
-    if (skuInputRef.current) {
-      skuInputRef.current.focus();
-    }
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
   const handleSaveSku = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!skuCode || !name || retailPrice === "" || wholesalePrice === "") {
+    if (!skuCode.trim() || !name.trim() || retailPrice === "" || wholesalePrice === "") {
       alert("Mohon lengkapi Kode SKU, Nama Barang, Harga Retail, dan Harga Grosir!");
       return;
     }
-
     const cleanSku = skuCode.trim();
-    const existingIndex = products.findIndex((p) => (p.skuCode || p.skucode)?.toLowerCase() === cleanSku.toLowerCase());
-    const parsedStockValue = stock === "" ? 0 : parseFloat(String(stock));
-
-    const productPayload = {
+    const existingProduct = products.find((p) => (p.skuCode || p.skucode)?.toLowerCase() === cleanSku.toLowerCase());
+    if (existingProduct) {
+      alert("SKU sudah terdaftar. Untuk mengedit atau mengarsipkan produk, gunakan modul Barang.");
+      return;
+    }
+    const payload = {
       skuCode: cleanSku,
-      name,
+      name: name.trim(),
       category: category || "Sembako",
       buyPrice: buyPrice === "" ? 0 : Number(buyPrice),
       retailPrice: Number(retailPrice),
       wholesalePrice: Number(wholesalePrice),
-      stock: parsedStockValue,
+      stock: stock === "" ? 0 : Number(stock),
       unit: unit || "kg",
     };
-
-    const { error } = await supabase.from("tw_products").upsert([productPayload], { onConflict: "skuCode" });
-    
-    if (error) {
-      alert("Gagal menyimpan ke Cloud Database: " + error.message);
+    if ([payload.buyPrice, payload.retailPrice, payload.wholesalePrice, payload.stock].some((value) => !Number.isFinite(value) || value < 0)) {
+      alert("Harga dan stok harus berupa angka nol atau lebih.");
       return;
     }
-
-    let updatedProducts = [...products];
-    if (existingIndex >= 0) {
-      updatedProducts[existingIndex] = { ...updatedProducts[existingIndex], ...productPayload };
-      setMessage(`✓ Master SKU ${cleanSku} berhasil diperbarui!`);
-    } else {
-      updatedProducts = [productPayload, ...updatedProducts];
+    try {
+      const response = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal menyimpan SKU.");
+        return;
+      }
+      await loadProducts();
       setMessage(`✓ Master SKU ${cleanSku} berhasil diregistrasi!`);
+      setSkuCode(""); setName(""); setCategory("Sembako"); setBuyPrice(""); setRetailPrice(""); setWholesalePrice(""); setStock(""); setUnit("kg");
+      setTimeout(() => setMessage(""), 4000);
+      skuInputRef.current?.focus();
+    } catch {
+      alert("Koneksi gagal. SKU belum dipastikan tersimpan.");
     }
-
-    setProducts(updatedProducts);
-    localStorage.setItem("tw_products", JSON.stringify(updatedProducts));
-    window.dispatchEvent(new Event("storage"));
-
-    setSkuCode("");
-    setName("");
-    setCategory("Sembako");
-    setBuyPrice("");
-    setRetailPrice("");
-    setWholesalePrice("");
-    setStock("");
-    setUnit("kg");
-    setTimeout(() => setMessage(""), 4000);
-
-    if (skuInputRef.current) {
-      skuInputRef.current.focus();
-    }
-  };
-
-  const handleDeleteProduct = async (sku: string) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus produk dengan SKU "${sku}" secara permanen?`)) {
-      return;
-    }
-
-    const { error } = await supabase
-      .from("tw_products")
-      .delete()
-      .eq("skuCode", sku);
-
-    if (error) {
-      alert("Gagal menghapus produk dari Cloud: " + error.message);
-      return;
-    }
-
-    const updated = products.filter((p) => (p.skuCode || p.skucode) !== sku);
-    setProducts(updated);
-    localStorage.setItem("tw_products", JSON.stringify(updated));
-    window.dispatchEvent(new Event("storage"));
-
-    setMessage(`🗑️ Produk SKU ${sku} berhasil dihapus permanen!`);
-    setTimeout(() => setMessage(""), 4000);
   };
 
   const filteredProducts = products.filter(
@@ -241,6 +156,20 @@ export default function KodeBarangPage() {
       p.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (p.skuCode || p.skucode)?.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const categoryOrder = ["Sembako", "Obat - Obatan", "Minuman", "Isi Ulang / Refil", "Snack", "Bumbu Dapur", "Rokok", "Perawatan Tubuh", "Kebersihan Rumah Tangga", "Alat Mandi", "Alat & Perkakas", "Lainnya"];
+  const categoryRank = (value: string) => {
+    const normalized = (value || "Lainnya").trim().toLocaleLowerCase("id-ID");
+    const index = categoryOrder.findIndex((item) => item.toLocaleLowerCase("id-ID") === normalized);
+    return index === -1 ? categoryOrder.length : index;
+  };
+  const sortedFilteredProducts = [...filteredProducts].sort((a, b) => {
+    const categoryDifference = categoryRank(a.category) - categoryRank(b.category);
+    if (categoryDifference !== 0) return categoryDifference;
+    const categoryNameDifference = (a.category || "Lainnya").localeCompare(b.category || "Lainnya", "id");
+    if (categoryNameDifference !== 0) return categoryNameDifference;
+    return (a.name || "").localeCompare(b.name || "", "id", { sensitivity: "base" });
+  });
 
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
@@ -447,57 +376,50 @@ export default function KodeBarangPage() {
           </div>
 
           <div style={{ overflowX: "auto", maxHeight: "500px", overflowY: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", textAlign: "left" }}>
+            <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: "0.82rem", textAlign: "left" }}>
+              <colgroup>
+                <col style={{ width: "23%" }} />
+                <col style={{ width: "25%" }} />
+                <col style={{ width: "14%" }} />
+                <col style={{ width: "14%" }} />
+                <col style={{ width: "12%" }} />
+                <col style={{ width: "12%" }} />
+              </colgroup>
               <thead>
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>SKU</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Nama Barang</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Kategori</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Stok / Satuan</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Retail</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Grosir</th>
-                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Aksi</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600", overflowWrap: "anywhere" }}>SKU</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600" }}>Nama Barang</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600" }}>Kategori</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600" }}>Stok / Satuan</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600" }}>Retail</th>
+                  <th style={{ padding: "9px 7px", fontWeight: "600" }}>Grosir</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ padding: "40px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
+                    <td colSpan={6} style={{ padding: "40px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
                       Belum ada master SKU terdaftar.
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map((p, idx) => {
+                  sortedFilteredProducts.map((p, idx) => {
                     const codeVal = p.skuCode || p.skucode;
                     const retailVal = p.retailPrice !== undefined ? p.retailPrice : p.retailprice;
                     const wholesaleVal = p.wholesalePrice !== undefined ? p.wholesalePrice : p.wholesaleprice;
 
                     return (
                       <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
-                        <td style={{ padding: "10px", fontWeight: "600", color: "#0284C7" }}>{codeVal}</td>
-                        <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>{p.name}</td>
-                        <td style={{ padding: "10px", color: "#64748B", fontSize: "0.78rem", fontWeight: "500" }}>{p.category || "Sembako"}</td>
-                        <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>
-                          {p.stock !== undefined ? p.stock : 0} <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "normal" }}>({p.unit || "kg"})</span>
+                        <td style={{ padding: "9px 7px", fontWeight: "600", color: "#0284C7", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{codeVal}</td>
+                        <td style={{ padding: "9px 7px", color: "#0F172A", fontWeight: "600", verticalAlign: "middle", overflow: "hidden" }}>
+                          <div style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden", overflowWrap: "anywhere", lineHeight: "1.35", maxHeight: "2.7em" }}>{p.name}</div>
                         </td>
-                        <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {(retailVal || 0).toLocaleString("id-ID")}</td>
-                        <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {(wholesaleVal || 0).toLocaleString("id-ID")}</td>
-                        <td style={{ padding: "10px", textAlign: "center", display: "flex", justifyContent: "center", gap: "6px" }}>
-                          <button
-                            type="button"
-                            onClick={() => handleEditRow(p)}
-                            style={{ padding: "4px 10px", background: "#0284C7", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProduct(codeVal)}
-                            style={{ padding: "4px 10px", background: "#DC2626", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
-                          >
-                            Hapus
-                          </button>
+                        <td style={{ padding: "9px 7px", color: "#64748B", fontSize: "0.76rem", fontWeight: "500", overflowWrap: "anywhere" }}>{p.category || "Sembako"}</td>
+                        <td style={{ padding: "9px 7px", color: "#0F172A", fontWeight: "600", overflowWrap: "anywhere" }}>
+                          {p.stock !== undefined ? p.stock : 0} <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: "normal" }}>({p.unit || "kg"})</span>
                         </td>
+                        <td style={{ padding: "9px 7px", color: "#059669", fontWeight: "600", overflowWrap: "anywhere" }}>Rp {(retailVal || 0).toLocaleString("id-ID")}</td>
+                        <td style={{ padding: "9px 7px", color: "#D97706", fontWeight: "600", overflowWrap: "anywhere" }}>Rp {(wholesaleVal || 0).toLocaleString("id-ID")}</td>
                       </tr>
                     );
                   })

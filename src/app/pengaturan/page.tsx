@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
-import { supabase } from "@/lib/supabase";
 
 export interface FeatureSettings {
   barang: boolean;
@@ -14,17 +13,18 @@ export interface FeatureSettings {
   keuangan: boolean;
 }
 
-export const DEFAULT_FEATURES: FeatureSettings = {
-  barang: true,
-  kodeBarang: true,
-  pelanggan: true,
-  supplier: true,
-  pembelian: true,
-  penjualan: true,
-  keuangan: true,
-};
+
 
 export default function PengaturanPage() {
+  const DEFAULT_FEATURES: FeatureSettings = {
+    barang: true,
+    kodeBarang: true,
+    pelanggan: true,
+    supplier: true,
+    pembelian: true,
+    penjualan: true,
+    keuangan: true,
+  };
   const [storeName, setStoreName] = useState("KASIRQ STORE");
   const [appName, setAppName] = useState("KasirQ Retail Management");
   const [storeAddress, setStoreAddress] = useState("Jl. Gatot Subroto No. 88, Solo");
@@ -35,7 +35,7 @@ export default function PengaturanPage() {
   const [ppnActive, setPpnActive] = useState(true);
   const [ppnValue, setPpnValue] = useState(11);
   const [pphActive, setPphActive] = useState(false);
-  const [loadingReset, setLoadingReset] = useState(false);
+  const loadingReset = false;
 
   // State Pengaturan Toggle Fitur
   const [features, setFeatures] = useState<FeatureSettings>(DEFAULT_FEATURES);
@@ -102,226 +102,159 @@ export default function PengaturanPage() {
     setTimeout(() => setMessage(""), 3000);
   };
 
-  // FITUR EXPORT TO EXCEL MULTI-SHEET DENGAN FORMULA TERINTEGRASI
-  const handleExportExcel = () => {
+  const handleDownloadDatabaseBackup = async () => {
     try {
-      const workbook = XLSX.utils.book_new();
-
-      // 1. Sheet Ringkasan Eksekutif & Formula
-      const summaryData = [
-        ["LAPORAN RINGKASAN EKSEKUTIF - " + storeName],
-        ["Tanggal Ekspor:", new Date().toLocaleDateString("id-ID")],
-        [],
-        ["Keterangan Metrik", "Nilai / Formula Excel"],
-        ["Total Item Master SKU", { t: "n", f: "COUNTA(Master_SKU!A3:A1000)" }],
-        ["Total Jenis Produk Aktif", { t: "n", f: "COUNTA(Inventaris_Stok!A3:A1000)" }],
-        ["Total Akumulasi Omset", { t: "n", f: "SUM(Riwayat_Penjualan!C3:C1000)" }],
-        ["Total Arus Kas Masuk", { t: "n", f: 'SUMIF(Arus_Keuangan!C3:C1000, "IN", Arus_Keuangan!D3:D1000)' }],
-        ["Total Arus Kas Keluar", { t: "n", f: 'SUMIF(Arus_Keuangan!C3:C1000, "OUT", Arus_Keuangan!D3:D1000)' }],
-        ["Total Piutang Belum Lunas", { t: "n", f: 'SUM(Piutang_Pelanggan!E3:E1000)' }],
-      ];
-      const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
-      XLSX.utils.book_append_sheet(workbook, wsSummary, "Ringkasan_Dashboard");
-
-      // 2. Sheet Master SKU
-      const rawSku = JSON.parse(localStorage.getItem("tw_master_sku") || "[]");
-      const skuData = [
-        ["DATABASE MASTER KODE BARANG (SKU)"],
-        ["ID", "Kode SKU", "Nama Barang", "Kategori", "Supplier", "Harga Modal", "Harga Jual", "Margin Keuntungan (Rp)"],
-        ...rawSku.map((s: any, idx: number) => [
-          s.id,
-          s.skuCode,
-          s.name,
-          s.category,
-          s.supplier,
-          s.buyPrice,
-          s.sellPrice,
-          { t: "n", f: `G${idx + 3}-F${idx + 3}` },
-        ]),
-      ];
-      const wsSku = XLSX.utils.aoa_to_sheet(skuData);
-      XLSX.utils.book_append_sheet(workbook, wsSku, "Master_SKU");
-
-      // 3. Sheet Inventaris Stok
-      const rawProducts = JSON.parse(localStorage.getItem("tw_products") || "[]");
-      const productData = [
-        ["MONITORING INVENTARIS STOK PRODUK"],
-        ["ID", "Kode SKU", "Nama Barang", "Kategori", "Harga Modal", "Harga Jual", "Stok Tersedia", "Status Kritis Stok"],
-        ...rawProducts.map((p: any, idx: number) => [
-          p.id,
-          p.skuCode || p.skucode,
-          p.name,
-          p.category,
-          p.buyPrice || p.buyprice,
-          p.retailPrice || p.retailprice,
-          p.stock,
-          { t: "s", f: `IF(G${idx + 3}<=5, "STOK MENIPIS", "AMAN")` },
-        ]),
-      ];
-      const wsProducts = XLSX.utils.aoa_to_sheet(productData);
-      XLSX.utils.book_append_sheet(workbook, wsProducts, "Inventaris_Stok");
-
-      // 4. Sheet Riwayat Penjualan
-      const rawSales = JSON.parse(localStorage.getItem("tw_sales_history") || "[]");
-      const salesFlatRows: any[] = [
-        ["LAPORAN RIWAYAT TRANSAKSI PENJUALAN KASIR"],
-        ["ID Transaksi", "Tanggal", "Nama Barang Terjual", "Qty", "Harga Satuan", "Subtotal Baris", "Total Belanja Nota", "Tunai", "Kembalian"],
-      ];
-      rawSales.forEach((s: any) => {
-        if (s.items && s.items.length > 0) {
-          s.items.forEach((it: any, i: number) => {
-            salesFlatRows.push([
-              i === 0 ? s.id : "",
-              i === 0 ? s.date : "",
-              it.name,
-              it.qty,
-              it.sellPrice,
-              { t: "n", f: `D${salesFlatRows.length + 1}*E${salesFlatRows.length + 1}` },
-              i === 0 ? (s.total_amount || s.total) : "",
-              i === 0 ? s.pay : "",
-              i === 0 ? s.change : "",
-            ]);
-          });
-        }
-      });
-      const wsSales = XLSX.utils.aoa_to_sheet(salesFlatRows);
-      XLSX.utils.book_append_sheet(workbook, wsSales, "Riwayat_Penjualan");
-
-      // 5. Sheet Piutang / Bon Pelanggan
-      const rawDebts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
-      const debtData = [
-        ["REKAPITULASI PIUTANG & BON PELANGGAN"],
-        ["ID Trx", "Tanggal Bon", "Nama Pelanggan", "Total Bon", "Sisa Piutang", "Status"],
-        ...rawDebts.map((d: any) => [
-          d.trxId || d.id,
-          d.date,
-          d.customerName,
-          d.amount,
-          d.remainingAmount,
-          d.status,
-        ]),
-      ];
-      const wsDebts = XLSX.utils.aoa_to_sheet(debtData);
-      XLSX.utils.book_append_sheet(workbook, wsDebts, "Piutang_Pelanggan");
-
-      // 6. Sheet Arus Keuangan
-      const rawFin = JSON.parse(
-        localStorage.getItem("tw_financials") ||
-        localStorage.getItem("kasirq_keuangan") ||
-        localStorage.getItem("tw_cash_flow") || "[]"
-      );
-      const finData = [
-        ["BUKU BESAR ARUS KEUANGAN KAS MASUK & KELUAR"],
-        ["ID", "Tanggal", "Keterangan Transaksi", "Tipe (IN/OUT)", "Nominal (Rp)"],
-        ...rawFin.map((f: any) => [
-          f.id,
-          f.date,
-          f.description || f.category,
-          f.type === "income" ? "IN" : "OUT",
-          f.amount,
-        ]),
-      ];
-      const wsFin = XLSX.utils.aoa_to_sheet(finData);
-      XLSX.utils.book_append_sheet(workbook, wsFin, "Arus_Keuangan");
-
-      // 7. Sheet Supplier
-      const rawSuppliers = JSON.parse(localStorage.getItem("tw_suppliers") || "[]");
-      const supplierData = [
-        ["DAFTAR MASTER SUPPLIER"],
-        ["ID", "Nama Supplier", "Kontak", "Alamat"],
-        ...rawSuppliers.map((sup: any) => [
-          sup.id,
-          sup.name,
-          sup.phone || sup.contact || "-",
-          sup.address || "-",
-        ]),
-      ];
-      const wsSuppliers = XLSX.utils.aoa_to_sheet(supplierData);
-      XLSX.utils.book_append_sheet(workbook, wsSuppliers, "Supplier");
-
-      // Export dan Unduh Berkas Excel (.xlsx)
-      XLSX.writeFile(workbook, `Laporan_Database_KasirQ_${Date.now()}.xlsx`);
-
-      setMessage("Berhasil! File Excel multi-sheet berformula berhasil diunduh.");
-      setTimeout(() => setMessage(""), 4000);
+      const response = await fetch("/api/system/backup", { cache: "no-store" });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || "Backup database gagal dibuat.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `kasirq-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setMessage("Backup database berhasil diunduh.");
     } catch (error) {
-      console.error(error);
-      alert("Gagal melakukan export database ke Excel.");
+      setMessage(error instanceof Error ? error.message : "Backup database gagal.");
     }
   };
 
-  // FULL RESET: MENGHAPUS STOK, SKU, DATABASE CLOUD SUPABASE DAN LOCAL STORAGE KESELURUHAN
-  const handleFullReset = async () => {
-    const confirmReset = confirm(
-      "PERINGATAN DENGAN AKSES PENUH:\n\nSeluruh data stok barang, master SKU, riwayat penjualan, omset, piutang, hutang, dan keuangan di SUPABASE CLOUD DATABASE & LOCAL STORAGE akan DIHAPUS TOTAL dari nol.\n\nApakah Anda yakin ingin melakukan Full Reset?"
-    );
-    if (!confirmReset) return;
-
-    setLoadingReset(true);
-
+  // Export always reads the current database backup; localStorage is not an authoritative source.
+  const handleExportExcel = async () => {
     try {
-      // 1. HAPUS & BERSIHKAN DATA DI CLOUD DATABASE SUPABASE (Termasuk Produk & Stok)
-      await supabase.from("tw_sales_history").delete().neq("id", "0");
-      await supabase.from("tw_products").delete().neq("skuCode", "0");
-      
-      // Bersihkan tabel master SKU jika ada di Supabase
-      try {
-        await supabase.from("tw_master_sku").delete().neq("skuCode", "0");
-        await supabase.from("tw_customers").delete().neq("id", "0");
-        await supabase.from("tw_suppliers").delete().neq("id", "0");
-        await supabase.from("tw_debts").delete().neq("id", "0");
-        await supabase.from("tw_finances").delete().neq("id", "0");
-      } catch (errDb) {
-        // Abaikan jika tabel pendukung belum ada
+      const response = await fetch("/api/system/backup", { cache: "no-store" });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || "Data database gagal dimuat untuk export.");
+      }
+      const backup = await response.json();
+      if (backup?.format !== "kasirq-database-backup" || !backup?.data) {
+        throw new Error("Format backup database tidak dikenali. Export dibatalkan.");
       }
 
-      // 2. HAPUS SELURUH KEY LOCAL STORAGE TERKAIT STOK & PRODUK
-      const keysToRemove = [
-        "tw_master_sku",
-        "tw_products",
-        "tw_sales_history",
-        "tw_pembelian",
-        "tw_purchases",
-        "kasirq_piutang",
-        "kasirq_hutang",
-        "tw_financials",
-        "kasirq_keuangan",
-        "tw_cash_flow",
-        "tw_expenses",
-        "tw_incomes",
-        "kasirq_saldo",
-        "tw_suppliers",
-        "tw_customers",
-        "kasirq_pelanggan",
-      ];
+      const data = backup.data;
+      const products = Array.isArray(data.products) ? data.products : [];
+      const sales = Array.isArray(data.sales) ? data.sales : [];
+      const debts = Array.isArray(data.debts) ? data.debts : [];
+      const finances = Array.isArray(data.finances) ? data.finances : [];
+      const customers = Array.isArray(data.customers) ? data.customers : [];
+      const suppliers = Array.isArray(data.suppliers) ? data.suppliers : [];
+      const categories = Array.isArray(data.categories) ? data.categories : [];
+      const stockMovements = Array.isArray(data.stockMovements) ? data.stockMovements : [];
+      const purchases = Array.isArray(data.purchases) ? data.purchases : [];
+      const purchaseItems = Array.isArray(data.purchaseItems) ? data.purchaseItems : [];
+      const activeProducts = products.filter((product: any) => product.isactive !== false && String(product.status ?? "").toLowerCase() !== "archived");
 
-      keysToRemove.forEach((key) => {
-        localStorage.removeItem(key);
-      });
+      const workbook = XLSX.utils.book_new();
+      const addSheet = (name: string, rows: any[][]) => XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), name);
+      const lastRow = "1048576";
 
-      // Iterasi pembersihan cadangan seluruh memori lokal
-      const allKeys = Object.keys(localStorage);
-      allKeys.forEach((key) => {
-        if (key.startsWith("tw_") || key.startsWith("kasirq_")) {
-          if (
-            key !== "tw_store_name" &&
-            key !== "tw_app_name" &&
-            key !== "tw_store_address" &&
-            key !== "tw_store_phone"
-          ) {
-            localStorage.removeItem(key);
-          }
-        }
-      });
+      addSheet("Ringkasan_Dashboard", [
+        ["LAPORAN RINGKASAN EKSEKUTIF - " + storeName],
+        ["Waktu ekspor database:", backup.createdAt],
+        ["Sumber data:", "Supabase KasirQ - backup langsung"],
+        [],
+        ["Keterangan Metrik", "Nilai"],
+        ["Total Master SKU", { t: "n", f: `COUNTA(Master_SKU!A3:A${lastRow})` }],
+        ["Total Produk Aktif", { t: "n", f: `COUNTA(Inventaris_Stok!A3:A${lastRow})` }],
+        ["Omzet Penjualan (tidak termasuk batal)", { t: "n", f: `SUMIFS(Riwayat_Penjualan!E3:E${lastRow},Riwayat_Penjualan!H3:H${lastRow},"<>CANCELLED")` }],
+        ["Total Arus Kas Masuk", { t: "n", f: `SUMIF(Arus_Keuangan!C3:C${lastRow},"Masuk",Arus_Keuangan!E3:E${lastRow})` }],
+        ["Total Arus Kas Keluar", { t: "n", f: `SUMIF(Arus_Keuangan!C3:C${lastRow},"Keluar",Arus_Keuangan!E3:E${lastRow})` }],
+        ["Total Nilai Stok (Harga Beli × Stok)", { t: "n", f: `SUM(Inventaris_Stok!F3:F${lastRow})` }],
+        ["Total Sisa Piutang Aktif", { t: "n", f: `SUMIF(Piutang_Pelanggan!G3:G${lastRow},"<>Dibatalkan",Piutang_Pelanggan!F3:F${lastRow})` }],
+      ]);
 
-      window.dispatchEvent(new Event("storage"));
-      alert("✓ BERHASIL FULL RESET! Seluruh stok barang, master SKU, dan data Cloud Supabase telah bersih total (0).");
-      window.location.reload();
-    } catch (err: any) {
-      alert("Gagal mereset data Supabase Cloud: " + (err.message || err));
-    } finally {
-      setLoadingReset(false);
+      addSheet("Master_SKU", [
+        ["MASTER SKU"],
+        ["SKU", "Nama Barang", "Kategori", "Harga Beli", "Harga Retail", "Harga Grosir", "Satuan", "Status", "Aktif"],
+        ...products.map((p: any) => [p.skuCode, p.name, p.category, p.buyPrice, p.retailPrice, p.wholesalePrice, p.unit, p.status, p.isactive !== false ? "Ya" : "Tidak"]),
+      ]);
+
+      addSheet("Inventaris_Stok", [
+        ["INVENTARIS STOK AKTIF"],
+        ["SKU", "Nama Barang", "Kategori", "Stok", "Harga Beli", "Nilai Stok"],
+        ...activeProducts.map((p: any, index: number) => [p.skuCode, p.name, p.category, Number(p.stock ?? 0), Number(p.buyPrice ?? 0), { t: "n", f: `D${index + 3}*E${index + 3}` }]),
+      ]);
+
+      addSheet("Riwayat_Penjualan", [
+        ["RIWAYAT PENJUALAN"],
+        ["ID Transaksi", "Tanggal", "Pelanggan", "Metode Pembayaran", "Total", "Dibayar Awal", "Kembalian", "Status"],
+        ...sales.map((s: any) => [s.id, s.date, s.customername, s.paymentmethod, Number(s.total ?? 0), Number(s.pay ?? 0), Number(s.change ?? 0), s.status]),
+      ]);
+
+      addSheet("Detail_Item_Penjualan", [
+        ["DETAIL ITEM PENJUALAN"],
+        ["ID Transaksi", "SKU", "Nama Barang", "Qty", "Harga Jual", "Harga Modal Snapshot", "Subtotal"],
+        ...sales.flatMap((s: any) => (Array.isArray(s.items) ? s.items : []).map((item: any) => [
+          s.id, item.skuCode ?? item.productId ?? item.id, item.name, Number(item.qty ?? item.quantity ?? 0),
+          Number(item.sellPrice ?? item.price ?? 0), Number(item.buyPrice ?? 0), Number(item.subtotal ?? 0),
+        ])),
+      ]);
+
+      addSheet("Piutang_Pelanggan", [
+        ["PIUTANG PELANGGAN"],
+        ["ID Piutang", "ID Transaksi", "Nama Pelanggan", "Total Piutang", "Sudah Dibayar", "Sisa Piutang", "Status"],
+        ...debts.map((d: any) => [d.id, d.trxid, d.customername, Number(d.amount ?? 0), Number(d.paidamount ?? 0), Number(d.remainingamount ?? 0), d.status]),
+      ]);
+
+      addSheet("Arus_Keuangan", [
+        ["BUKU BESAR ARUS KEUANGAN"],
+        ["ID", "Tanggal", "Jenis", "Kategori", "Nominal", "Keterangan", "Sumber Modul", "ID Sumber"],
+        ...finances.map((f: any) => [f.id, f.date, f.type, f.category, Number(f.amount ?? 0), f.description, f.source_type, f.source_id]),
+      ]);
+
+      addSheet("Pembelian", [
+        ["RIWAYAT PEMBELIAN"],
+        ["ID Pembelian", "Nomor Invoice", "Supplier ID", "Subtotal Item", "Total", "Status", "Tanggal"],
+        ...purchases.map((p: any) => [p.id, p.invoice_number, p.supplier_id, Number(p.subtotal ?? 0), Number(p.total ?? 0), p.status, p.created_at]),
+      ]);
+
+      addSheet("Detail_Pembelian", [
+        ["DETAIL ITEM PEMBELIAN"],
+        ["ID Item", "ID Pembelian", "SKU", "Qty", "Harga Modal", "Subtotal"],
+        ...purchaseItems.map((item: any) => [item.id, item.purchase_id, item.product_id, Number(item.quantity ?? 0), Number(item.unit_cost ?? 0), Number(item.subtotal ?? 0)]),
+      ]);
+
+      addSheet("Mutasi_Stok", [
+        ["RIWAYAT MUTASI STOK"],
+        ["ID Mutasi", "SKU", "Jenis", "Jumlah (+/-)", "Sumber", "ID Sumber", "Catatan", "Tanggal"],
+        ...stockMovements.map((m: any) => [m.id, m.product_id, m.type, Number(m.quantity ?? 0), m.source_type, m.source_id, m.note, m.created_at]),
+      ]);
+
+      addSheet("Pelanggan", [
+        ["DATA PELANGGAN"],
+        ["ID", "Nama", "Telepon", "Alamat", "Dibuat"],
+        ...customers.map((c: any) => [c.id, c.name, c.phone, c.address, c.created_at]),
+      ]);
+
+      addSheet("Supplier", [
+        ["DATA SUPPLIER"],
+        ["ID", "Nama", "Kontak", "Telepon", "Alamat", "Dibuat"],
+        ...suppliers.map((s: any) => [s.id, s.name, s.contact, s.phone, s.address, s.created_at]),
+      ]);
+
+      addSheet("Kategori", [
+        ["DATA KATEGORI"],
+        ["ID", "Nama Kategori", "Dibuat", "Diperbarui"],
+        ...categories.map((c: any) => [c.id, c.name, c.created_at, c.updated_at]),
+      ]);
+
+      XLSX.writeFile(workbook, `Laporan_Database_KasirQ_${Date.now()}.xlsx`);
+      setMessage("Export Excel berhasil dibuat dari data database terbaru.");
+    } catch (error) {
+      console.error("KasirQ Excel export failed", error);
+      setMessage(error instanceof Error ? error.message : "Gagal melakukan export database ke Excel.");
     }
+  };
+
+  // Full reset is disabled. SKU, stock, sales and financial records must not be deleted.
+  const handleFullReset = () => {
+    alert("Full Reset dinonaktifkan untuk melindungi SKU, stok, dan riwayat transaksi. Gunakan proses arsip dan koreksi data yang dapat diaudit.");
   };
 
   const featureList: { key: keyof FeatureSettings; title: string; desc: string }[] = [
@@ -570,6 +503,23 @@ export default function PengaturanPage() {
               Unduh database toko Anda dalam berkas spreadsheet multi-sheet.
             </p>
             <button
+              onClick={handleDownloadDatabaseBackup}
+              style={{
+                width: "100%",
+                background: "#0F172A",
+                color: "#ffffff",
+                padding: "12px",
+                borderRadius: "8px",
+                border: "none",
+                fontWeight: "600",
+                fontSize: "0.85rem",
+                cursor: "pointer",
+                marginBottom: "10px",
+              }}
+            >
+              Backup Database Lengkap (.json)
+            </button>
+            <button
               onClick={handleExportExcel}
               style={{
                 width: "100%",
@@ -592,37 +542,30 @@ export default function PengaturanPage() {
             </button>
           </div>
 
-          <div className="tw-card" style={{ border: "1px solid #FCA5A5", background: "#FEF2F2", borderRadius: "12px", padding: "18px", boxShadow: "0 4px 12px rgba(220, 38, 38, 0.05)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
-              <span>⚠️</span>
-              <h3 className="tw-card-title" style={{ fontSize: "1rem", color: "#991B1B", fontWeight: "600", margin: 0 }}>Full Reset (Mulai dari 0)</h3>
-            </div>
-            <p style={{ fontSize: "0.8rem", color: "#7F1D1D", fontWeight: "500", marginBottom: "16px" }}>
-              Hapus seluruh pengelolaan dan penyimpanan, 
-              *Dianjurkan untuk melakukan Backup Database
+          <div className="tw-card" style={{ border: "1px solid #CBD5E1", background: "#FFFFFF", borderRadius: "12px", padding: "18px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
+            <h3 className="tw-card-title" style={{ fontSize: "1rem", color: "#0F172A", fontWeight: "600", margin: "0 0 6px" }}>Reset Data per Modul</h3>
+            <p style={{ fontSize: "0.8rem", color: "#64748B", fontWeight: "500", marginBottom: "14px" }}>
+              Setiap reset memiliki ruang lingkup sendiri. Master SKU dan data produk tidak ikut dihapus oleh reset operasional.
             </p>
-            <button
-              onClick={handleFullReset}
-              disabled={loadingReset}
-              style={{
-                width: "100%",
-                background: "#DC2626",
-                color: "#ffffff",
-                padding: "12px",
-                borderRadius: "8px",
-                border: "none",
-                fontWeight: "600",
-                fontSize: "0.85rem",
-                cursor: loadingReset ? "wait" : "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-                boxShadow: "0 4px 12px rgba(220, 38, 38, 0.2)",
-              }}
-            >
-              <span>🔄</span> {loadingReset ? "Mereset Cloud & Local..." : "Reset Semua Data"}
-            </button>
+            {[
+              ["Reset Data Input", "Mengosongkan catatan operasional yang dipilih; master SKU, kategori, dan identitas produk dipertahankan."],
+              ["Reset Piutang", "Khusus saldo, catatan piutang, dan pembayaran terkait; tidak menghapus transaksi penjualan."],
+              ["Reset Penjualan", "Khusus riwayat penjualan beserta koreksi stok, piutang, dan arus kas yang terkait."],
+              ["Reset Pembelian", "Khusus riwayat pembelian dan mutasi stok/keuangan yang terkait."],
+              ["Reset Keuangan", "Khusus catatan keuangan; tidak mengubah SKU, pelanggan, supplier, atau stok."],
+              ["Reset Operasional Menyeluruh", "Tingkat tertinggi untuk memulai ulang data operasional. Master SKU tetap dilindungi; wajib backup dan audit dampak."],
+            ].map(([title, description]) => (
+              <div key={title} style={{ padding: "12px 0", borderTop: "1px solid #E2E8F0" }}>
+                <div style={{ color: "#0F172A", fontWeight: 600, fontSize: "0.85rem" }}>{title}</div>
+                <p style={{ color: "#64748B", fontSize: "0.75rem", margin: "4px 0 8px" }}>{description}</p>
+                <button type="button" disabled style={{ width: "100%", padding: "9px", borderRadius: "8px", border: "1px solid #CBD5E1", background: "#F1F5F9", color: "#64748B", fontWeight: 600, cursor: "not-allowed" }}>
+                  Menunggu backup dan audit dampak
+                </button>
+              </div>
+            ))}
+            <p style={{ color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: "8px", padding: "10px", fontSize: "0.75rem", marginTop: "12px" }}>
+              Reset belum dapat dijalankan sebelum backup yang dapat dipulihkan terverifikasi dan hubungan transaksi antar-modul siap diaudit. Reset tidak meminta login; penguncian saat ini semata-mata untuk mencegah kerusakan data lintas modul.
+            </p>
           </div>
 
         </div>

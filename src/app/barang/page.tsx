@@ -1,14 +1,23 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function BarangPage() {
   const [products, setProducts] = useState<any[]>([]);
+  const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [isOnline, setIsOnline] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editData, setEditData] = useState<any>(null);
+  const [stockModalProduct, setStockModalProduct] = useState<any>(null);
+  const [stockMovements, setStockMovements] = useState<any[]>([]);
+  const [stockLoading, setStockLoading] = useState(false);
+  const [stockSaving, setStockSaving] = useState(false);
+  const [stockType, setStockType] = useState<"IN" | "OUT" | "ADJUSTMENT">("IN");
+  const [stockAmount, setStockAmount] = useState<number | "">("");
+  const [stockNote, setStockNote] = useState("");
+  const [stockError, setStockError] = useState("");
 
   // Form State
   const [skuCode, setSkuCode] = useState("");
@@ -22,35 +31,24 @@ export default function BarangPage() {
 
   const loadProducts = async () => {
     try {
-      const { data, error } = await supabase
-        .from("tw_products")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!error && data) {
-        setProducts(data);
-        localStorage.setItem("tw_products", JSON.stringify(data));
-      } else {
-        fallbackLoadLocal();
+      const response = await fetch("/api/products", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) {
+        throw new Error(result.error || "Gagal memuat produk.");
       }
-    } catch (e) {
-      fallbackLoadLocal();
-    }
-  };
-
-  const fallbackLoadLocal = () => {
-    const saved = localStorage.getItem("tw_products");
-    if (saved) {
-      try {
-        setProducts(JSON.parse(saved));
-      } catch (e) {
-        setProducts([]);
+      setProducts(result.data);
+      localStorage.setItem("tw_products", JSON.stringify(result.data));
+    } catch (error) {
+      const saved = localStorage.getItem("tw_products");
+      if (saved) {
+        try { setProducts(JSON.parse(saved)); } catch { setProducts([]); }
       }
     }
   };
 
   useEffect(() => {
     loadProducts();
+    fetch("/api/suppliers", { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setSuppliers(r.data); }).catch(() => {});
 
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
@@ -74,6 +72,7 @@ export default function BarangPage() {
     setWholesalePrice("");
     setStock("");
     setUnit("kg");
+    setSelectedSupplierId("");
     setModalOpen(true);
   };
 
@@ -87,68 +86,142 @@ export default function BarangPage() {
     setWholesalePrice(prod.wholesalePrice || "");
     setStock(prod.stock || "");
     setUnit(prod.unit || "kg");
+    setSelectedSupplierId(prod.suppliers?.[0]?.id || "");
     setModalOpen(true);
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      alert("Nama barang wajib diisi!");
+    if (!name.trim() || !skuCode.trim()) {
+      alert("SKU dan nama barang wajib diisi!");
       return;
     }
 
     const payload = {
-      skuCode: skuCode || "TW-" + Date.now(),
+      skuCode: skuCode.trim(),
       name: name.trim(),
-      category: category.trim(),
+      category: category.trim() || "Umum",
       buyPrice: Number(buyPrice) || 0,
       retailPrice: Number(retailPrice) || 0,
       wholesalePrice: Number(wholesalePrice) || 0,
       stock: Number(stock) || 0,
+      ...(editData ? { expectedStock: Number(editData.stock ?? 0) } : {}),
       unit: unit.trim() || "kg",
-      status: "active",
-      updated_at: new Date().toISOString()
     };
 
-    if (editData) {
-      // Update
-      const { error } = await supabase
-        .from("tw_products")
-        .update(payload)
-        .eq("skuCode", editData.skuCode);
-
-      if (error) {
-        alert("Gagal memperbarui produk: " + error.message);
+    try {
+      const response = await fetch(
+        editData ? `/api/products/${encodeURIComponent(editData.skuCode)}` : "/api/products",
+        {
+          method: editData ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal menyimpan produk.");
         return;
       }
-    } else {
-      // Insert
-      const { error } = await supabase.from("tw_products").insert([{ ...payload, created_at: new Date().toISOString() }]);
-      if (error) {
-        alert("Gagal menambah produk: " + error.message);
-        return;
+      if (selectedSupplierId) {
+        const linkResponse = await fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId: skuCode.trim() }) });
+        const linkResult = await linkResponse.json();
+        if (!linkResponse.ok || !linkResult.success) throw new Error(linkResult.error || "Produk tersimpan, tetapi hubungan supplier gagal disimpan.");
       }
+      setModalOpen(false);
+      await loadProducts();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Koneksi gagal. Periksa kembali penyimpanan barang dan hubungan supplier.");
     }
-
-    setModalOpen(false);
-    loadProducts();
   };
 
   const handleDelete = async (sku: string) => {
-    if (!confirm("Yakin ingin menghapus produk ini?")) return;
+    if (!confirm("Produk akan diarsipkan. SKU dan riwayat transaksi tetap dipertahankan. Lanjutkan?")) return;
+    try {
+      const response = await fetch(`/api/products/${encodeURIComponent(sku)}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal mengarsipkan produk.");
+        return;
+      }
+      await loadProducts();
+    } catch {
+      alert("Koneksi gagal. Produk belum diubah.");
+    }
+  };
 
-    const { error } = await supabase.from("tw_products").delete().eq("skuCode", sku);
-    if (error) {
-      alert("Gagal menghapus: " + error.message);
+  const openStockHistory = async (product: any) => {
+    setStockModalProduct(product);
+    setStockMovements([]);
+    setStockError("");
+    setStockType("IN");
+    setStockAmount("");
+    setStockNote("");
+    setStockLoading(true);
+    try {
+      const response = await fetch("/api/products/" + encodeURIComponent(product.skuCode) + "/stock", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.movements)) throw new Error(result.error || "Riwayat stok gagal dimuat.");
+      setStockMovements(result.movements);
+    } catch (error) {
+      setStockError(error instanceof Error ? error.message : "Riwayat stok gagal dimuat.");
+    } finally {
+      setStockLoading(false);
+    }
+  };
+
+  const submitStockMovement = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!stockModalProduct || stockAmount === "" || !Number.isFinite(Number(stockAmount)) || Number(stockAmount) < 0 || (stockType !== "ADJUSTMENT" && Number(stockAmount) <= 0)) {
+      setStockError(stockType === "ADJUSTMENT" ? "Target stok harus nol atau lebih." : "Jumlah stok harus lebih besar dari nol.");
       return;
     }
-    loadProducts();
+    setStockSaving(true);
+    setStockError("");
+    try {
+      const response = await fetch("/api/products/" + encodeURIComponent(stockModalProduct.skuCode) + "/stock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: stockType,
+          ...(stockType === "ADJUSTMENT" ? { targetStock: Number(stockAmount) } : { quantity: Number(stockAmount) }),
+          note: stockNote.trim(),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.success === false) throw new Error(result.error || "Perubahan stok gagal disimpan.");
+      await loadProducts();
+      const updatedProduct = result.product
+        ? { ...stockModalProduct, ...result.product, skuCode: stockModalProduct.skuCode }
+        : stockModalProduct;
+      await openStockHistory(updatedProduct);
+      setStockAmount("");
+      setStockNote("");
+    } catch (error) {
+      setStockError(error instanceof Error ? error.message : "Perubahan stok gagal disimpan.");
+    } finally {
+      setStockSaving(false);
+    }
   };
 
   const filteredProducts = products.filter((p) =>
     (p.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
     (p.skuCode || "").toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const categoryOrder = ["Sembako", "Obat - Obatan", "Minuman", "Isi Ulang / Refil", "Snack", "Bumbu Dapur", "Rokok", "Perawatan Tubuh", "Kebersihan Rumah Tangga", "Alat Mandi", "Alat & Perkakas", "Lainnya"];
+  const categoryRank = (value: string) => {
+    const normalized = (value || "Lainnya").trim().toLocaleLowerCase("id-ID");
+    const index = categoryOrder.findIndex((item) => item.toLocaleLowerCase("id-ID") === normalized);
+    return index === -1 ? categoryOrder.length : index;
+  };
+  const sortedFilteredProducts = [...filteredProducts].sort((a, b) => {
+    const categoryDifference = categoryRank(a.category) - categoryRank(b.category);
+    if (categoryDifference !== 0) return categoryDifference;
+    const categoryNameDifference = (a.category || "Lainnya").localeCompare(b.category || "Lainnya", "id");
+    if (categoryNameDifference !== 0) return categoryNameDifference;
+    return (a.name || "").localeCompare(b.name || "", "id", { sensitivity: "base" });
+  });
 
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
@@ -212,6 +285,7 @@ export default function BarangPage() {
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
                   <th style={{ padding: "10px", fontWeight: "600" }}>SKU / Kategori</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Nama Barang</th>
+                  <th style={{ padding: "10px", fontWeight: "600" }}>Supplier</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Stok</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Harga Modal</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Harga Retail (R)</th>
@@ -222,23 +296,31 @@ export default function BarangPage() {
               <tbody>
                 {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ padding: "30px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
+                    <td colSpan={8} style={{ padding: "30px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
                       Belum ada data barang atau produk ditemukan.
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map((p, idx) => (
+                  sortedFilteredProducts.map((p, idx) => (
                     <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
                       <td style={{ padding: "10px" }}>
                         <span style={{ color: "#0284C7", display: "block", fontSize: "0.8rem", fontWeight: "600" }}>{p.skuCode}</span>
                         <span style={{ color: "#64748B", fontSize: "0.75rem", fontWeight: "500" }}>{p.category || "Umum"}</span>
                       </td>
                       <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>{p.name}</td>
+                      <td style={{ padding: "10px", color: "#475569", fontWeight: "500" }}>{Array.isArray(p.suppliers) && p.suppliers.length ? p.suppliers.map((supplier: any) => supplier.name).join(", ") : "-"}</td>
                       <td style={{ padding: "10px", color: "#0F172A", fontWeight: "500" }}>{p.stock} {p.unit || "kg"}</td>
                       <td style={{ padding: "10px", color: "#475569", fontWeight: "500" }}>Rp {Number(p.buyPrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {Number(p.retailPrice || p.sellPrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {Number(p.wholesalePrice || 0).toLocaleString("id-ID")}</td>
-                      <td style={{ padding: "10px", textAlign: "center", display: "flex", justifyContent: "center", gap: "6px" }}>
+                      <td style={{ padding: "10px", textAlign: "center", display: "flex", justifyContent: "center", gap: "6px", flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          onClick={() => openStockHistory(p)}
+                          style={{ padding: "4px 10px", background: "#0F766E", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
+                        >
+                          Stok
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(p)}
@@ -265,6 +347,53 @@ export default function BarangPage() {
 
       </div>
 
+      {stockModalProduct && (
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2100, padding: 16 }}>
+          <div style={{ width: "100%", maxWidth: 680, maxHeight: "90vh", overflowY: "auto", background: "#fff", border: "1px solid #CBD5E1", borderRadius: 12, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+              <div>
+                <h2 style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: 700 }}>Riwayat & Penyesuaian Stok</h2>
+                <p style={{ margin: "4px 0 0", color: "#64748B", fontSize: "0.8rem" }}>{stockModalProduct.name} · {stockModalProduct.skuCode} · Stok saat ini: {stockModalProduct.stock} {stockModalProduct.unit || "kg"}</p>
+              </div>
+              <button type="button" onClick={() => setStockModalProduct(null)} style={{ border: 0, background: "transparent", color: "#64748B", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
+            </div>
+            {stockError && <div role="alert" style={{ padding: 10, borderRadius: 8, color: "#991B1B", background: "#FEF2F2", border: "1px solid #FECACA", fontSize: "0.82rem" }}>{stockError}</div>}
+            <form onSubmit={submitStockMovement} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, alignItems: "end" }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.8rem" }}>Jenis mutasi
+                <select value={stockType} onChange={e => setStockType(e.target.value as "IN" | "OUT" | "ADJUSTMENT")} style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 6, background: "#fff" }}>
+                  <option value="IN">Stok masuk</option><option value="OUT">Stok keluar</option><option value="ADJUSTMENT">Sesuaikan ke stok aktual</option>
+                </select>
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.8rem" }}>{stockType === "ADJUSTMENT" ? "Target stok akhir" : "Jumlah"}
+                <input type="number" min="0" step="0.01" value={stockAmount} onChange={e => setStockAmount(e.target.value === "" ? "" : Number(e.target.value))} required style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 6 }} />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.8rem" }}>Catatan
+                <input value={stockNote} onChange={e => setStockNote(e.target.value)} maxLength={180} placeholder="Opsional" style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 6 }} />
+              </label>
+              <button type="submit" disabled={stockSaving} style={{ padding: "10px 14px", background: stockSaving ? "#94A3B8" : "#0F766E", color: "#fff", border: 0, borderRadius: 6, fontWeight: 600, cursor: stockSaving ? "wait" : "pointer" }}>{stockSaving ? "Menyimpan..." : "Simpan Mutasi"}</button>
+            </form>
+            <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 12 }}>
+              <h3 style={{ margin: "0 0 8px", color: "#0F172A", fontSize: "0.88rem", fontWeight: 700 }}>Riwayat Mutasi</h3>
+              {stockLoading ? <p style={{ color: "#64748B", fontSize: "0.82rem" }}>Memuat riwayat...</p> : stockMovements.length === 0 ? <p style={{ color: "#64748B", fontSize: "0.82rem" }}>Belum ada riwayat mutasi stok.</p> : (
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
+                    <thead><tr style={{ textAlign: "left", color: "#475569", borderBottom: "1px solid #CBD5E1" }}><th style={{ padding: 8 }}>Tanggal</th><th style={{ padding: 8 }}>Jenis</th><th style={{ padding: 8 }}>Perubahan</th><th style={{ padding: 8 }}>Sumber / Catatan</th></tr></thead>
+                    <tbody>{stockMovements.map((movement, index) => (
+                      <tr key={movement.id || index} style={{ borderBottom: "1px solid #F1F5F9" }}>
+                        <td style={{ padding: 8, whiteSpace: "nowrap" }}>{movement.created_at ? new Date(movement.created_at).toLocaleString("id-ID") : "-"}</td>
+                        <td style={{ padding: 8 }}>{movement.type || "-"}</td>
+                        <td style={{ padding: 8, fontWeight: 600, color: Number(movement.quantity) < 0 ? "#B91C1C" : "#047857" }}>{Number(movement.quantity || 0).toLocaleString("id-ID")} {stockModalProduct.unit || ""}</td>
+                        <td style={{ padding: 8, maxWidth: 240, overflowWrap: "anywhere" }}>{movement.note || movement.source_type || "-"}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL TAMBAH / EDIT BARANG */}
       {modalOpen && (
         <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", backgroundColor: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2000, padding: "16px" }}>
@@ -280,7 +409,9 @@ export default function BarangPage() {
                   type="text"
                   value={skuCode}
                   onChange={(e) => setSkuCode(e.target.value)}
-                  style={{ width: "100%", padding: "8px 12px", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
+                  readOnly={!!editData}
+                  title={editData ? "SKU tidak dapat diubah setelah terdaftar." : "Kode SKU untuk barang baru."}
+                  style={{ width: "100%", padding: "8px 12px", background: editData ? "#F1F5F9" : "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500", cursor: editData ? "not-allowed" : "text" }}
                   required
                 />
               </div>
@@ -295,6 +426,15 @@ export default function BarangPage() {
                   style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
                   required
                 />
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Supplier Barang (opsional)</label>
+                <select value={selectedSupplierId} onChange={e => setSelectedSupplierId(e.target.value)} style={{ width: "100%", padding: "9px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem" }}>
+                  <option value="">Belum ditentukan</option>
+                  {suppliers.map(supplier => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+                </select>
+                <small style={{ display: "block", color: "#64748B", marginTop: 4 }}>Supplier ini akan ditambahkan ke daftar pemasok SKU. Pemasok lain tetap dipertahankan.</small>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>

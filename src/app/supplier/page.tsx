@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function SupplierPage() {
   const [suppliers, setSuppliers] = useState<any[]>([]);
@@ -10,93 +9,81 @@ export default function SupplierPage() {
   const [phone, setPhone] = useState("");
   const [isOnline, setIsOnline] = useState(true);
   const [message, setMessage] = useState("");
+  const [products, setProducts] = useState<any[]>([]);
+  const [selectedSupplierId, setSelectedSupplierId] = useState("");
+  const [linkedProductIds, setLinkedProductIds] = useState<string[]>([]);
+  const [savingLinks, setSavingLinks] = useState(false);
 
   const loadSuppliers = async () => {
     try {
-      const { data, error } = await supabase
-        .from("tw_suppliers")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!error && data) {
-        setSuppliers(data);
-        localStorage.setItem("tw_suppliers", JSON.stringify(data));
-      } else {
-        fallbackLoadLocal();
-      }
-    } catch (e) {
-      fallbackLoadLocal();
-    }
-  };
-
-  const fallbackLoadLocal = () => {
-    const saved = localStorage.getItem("tw_suppliers");
-    if (saved) {
-      try {
-        setSuppliers(JSON.parse(saved));
-      } catch (e) {
-        setSuppliers([]);
-      }
+      const response = await fetch("/api/suppliers", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error(result.error || "Gagal memuat data.");
+      setSuppliers(result.data);
+      localStorage.setItem("tw_suppliers", JSON.stringify(result.data));
+    } catch {
+      const saved = localStorage.getItem("tw_suppliers");
+      if (saved) { try { setSuppliers(JSON.parse(saved)); } catch { setSuppliers([]); } }
     }
   };
 
   useEffect(() => {
-    loadSuppliers();
-
+    void loadSuppliers();
+    fetch("/api/products", { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setProducts(r.data); }).catch(() => {});
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
-    // Supabase Realtime Subscription untuk sinkronisasi supplier
-    const channel = supabase
-      .channel("public:tw_suppliers")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_suppliers" }, () => {
-        loadSuppliers();
-      })
-      .subscribe();
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      supabase.removeChannel(channel);
     };
   }, []);
 
+  useEffect(() => {
+    if (!selectedSupplierId) { setLinkedProductIds([]); return; }
+    fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setLinkedProductIds(r.data); }).catch(() => setLinkedProductIds([]));
+  }, [selectedSupplierId]);
+
+  const saveProductLinks = async () => {
+    if (!selectedSupplierId) return;
+    setSavingLinks(true);
+    try {
+      const response = await fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productIds: linkedProductIds }) });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Gagal menyimpan hubungan barang.");
+      setMessage("Hubungan barang dan supplier berhasil disimpan.");
+    } catch (error) { alert(error instanceof Error ? error.message : "Gagal menyimpan hubungan barang."); }
+    finally { setSavingLinks(false); }
+  };
+
   const handleAddSupplier = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !phone) {
-      alert("Mohon lengkapi Nama Supplier dan No. Telepon!");
+    if (!name.trim() || !phone.trim()) {
+      alert("Nama dan nomor telepon wajib diisi!");
       return;
     }
-
-    const supplierId = "SUP-" + Date.now();
-    const newSupplier = {
-      id: supplierId,
-      name: name.trim(),
-      contact: contact.trim() || "-",
-      phone: phone.trim(),
-      created_at: new Date().toISOString(),
-    };
-
-    // Simpan ke Supabase Cloud
-    const { error } = await supabase.from("tw_suppliers").insert([newSupplier]);
-
-    if (error) {
-      alert("Gagal menyimpan ke Cloud Database: " + error.message);
-      return;
+    try {
+      const response = await fetch("/api/suppliers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), phone: phone.trim(), address: contact.trim() || null }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal menyimpan data.");
+        return;
+      }
+      await loadSuppliers();
+      setMessage("Supplier berhasil disimpan!");
+      setName("");
+      setContact("");
+      setPhone("");
+      setTimeout(() => setMessage(""), 3000);
+    } catch {
+      alert("Koneksi gagal. Data belum tersimpan ke server.");
     }
-
-    const updated = [newSupplier, ...suppliers];
-    setSuppliers(updated);
-    localStorage.setItem("tw_suppliers", JSON.stringify(updated));
-
-    setMessage("Supplier baru berhasil ditambahkan!");
-    setName("");
-    setContact("");
-    setPhone("");
-    setTimeout(() => setMessage(""), 3000);
   };
 
   return (
@@ -220,6 +207,23 @@ export default function SupplierPage() {
           </div>
         </div>
 
+        <div className="tw-card" style={{ gridColumn: "1 / -1", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "12px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
+          <h3 style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: 700 }}>Hubungkan Barang ke Supplier</h3>
+          <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.82rem" }}>Pilih supplier
+            <select value={selectedSupplierId} onChange={e => setSelectedSupplierId(e.target.value)} style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A", background: "#fff" }}>
+              <option value="">Pilih supplier</option>
+              {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          {selectedSupplierId && <div style={{ maxHeight: 280, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 8 }}>
+            {products.map(product => <label key={product.skuCode} style={{ display: "flex", alignItems: "center", gap: 8, padding: 9, border: "1px solid #E2E8F0", borderRadius: 7, color: "#334155", fontSize: "0.82rem" }}>
+              <input type="checkbox" checked={linkedProductIds.includes(product.skuCode)} onChange={e => setLinkedProductIds(current => e.target.checked ? [...current, product.skuCode] : current.filter(id => id !== product.skuCode))} />
+              <span><strong>{product.skuCode}</strong> — {product.name}</span>
+            </label>)}
+          </div>}
+          <button type="button" disabled={!selectedSupplierId || savingLinks} onClick={() => void saveProductLinks()} style={{ alignSelf: "flex-start", padding: "10px 14px", border: 0, borderRadius: 7, background: !selectedSupplierId || savingLinks ? "#94A3B8" : "#059669", color: "#fff", fontWeight: 600 }}>{savingLinks ? "Menyimpan..." : "Simpan Hubungan Barang"}</button>
+          <small style={{ color: "#64748B" }}>Satu supplier dapat memasok banyak SKU dan satu SKU dapat dihubungkan ke beberapa supplier.</small>
+        </div>
       </div>
     </div>
   );

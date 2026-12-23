@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function KeuanganPage() {
   const [salesHistory, setSalesHistory] = useState<any[]>([]);
@@ -11,170 +10,109 @@ export default function KeuanganPage() {
   const [isOnline, setIsOnline] = useState(true);
 
   const loadFinancialData = async () => {
-    let loadedSales: any[] = [];
-    let loadedFinances: any[] = [];
-    let loadedDebts: any[] = [];
-    let loadedProducts: any[] = [];
-
     try {
-      // 1. Ambil data penjualan dari tw_sales_history
-      const { data: salesData, error: salesError } = await supabase
-        .from("tw_sales_history")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!salesError && salesData) {
-        loadedSales = salesData;
-        localStorage.setItem("tw_sales_history", JSON.stringify(salesData));
-      } else {
-        const savedSales = localStorage.getItem("tw_sales_history");
-        if (savedSales) loadedSales = JSON.parse(savedSales);
+      const [dashboardResponse, financeResponse, productsResponse] = await Promise.all([
+        fetch("/api/dashboard", { cache: "no-store" }),
+        fetch("/api/finance", { cache: "no-store" }),
+        fetch("/api/products?includeArchived=true", { cache: "no-store" }),
+      ]);
+      const dashboard = await dashboardResponse.json();
+      const finance = await financeResponse.json();
+      const products = await productsResponse.json();
+      if (!dashboardResponse.ok || !dashboard.success || !financeResponse.ok || !finance.success || !productsResponse.ok || !products.success) {
+        throw new Error("Gagal memuat data keuangan.");
       }
-    } catch (e) {
-      const savedSales = localStorage.getItem("tw_sales_history");
-      if (savedSales) loadedSales = JSON.parse(savedSales);
+      const data = dashboard.data;
+      setSalesHistory(data.sales || []);
+      setDebtsHistory(data.debts || []);
+      setProductsList(products.data || []);
+      setFinancesHistory(finance.data || []);
+      localStorage.setItem("tw_sales_history", JSON.stringify(data.sales || []));
+      localStorage.setItem("kasirq_piutang", JSON.stringify(data.debts || []));
+      localStorage.setItem("tw_products", JSON.stringify(products.data || []));
+      localStorage.setItem("tw_purchase_history", JSON.stringify(finance.data || []));
+    } catch {
+      setSalesHistory(JSON.parse(localStorage.getItem("tw_sales_history") || "[]"));
+      setFinancesHistory(JSON.parse(localStorage.getItem("tw_purchase_history") || "[]"));
+      setDebtsHistory(JSON.parse(localStorage.getItem("kasirq_piutang") || "[]"));
+      setProductsList(JSON.parse(localStorage.getItem("tw_products") || "[]"));
     }
-
-    try {
-      // 2. Ambil data keuangan/pelunasan dari tw_finances
-      const { data: finData, error: finError } = await supabase
-        .from("tw_finances")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!finError && finData) {
-        loadedFinances = finData;
-        localStorage.setItem("tw_purchase_history", JSON.stringify(finData));
-      } else {
-        const savedFin = localStorage.getItem("tw_purchase_history");
-        if (savedFin) loadedFinances = JSON.parse(savedFin);
-      }
-    } catch (e) {
-      const savedFin = localStorage.getItem("tw_purchase_history");
-      if (savedFin) loadedFinances = JSON.parse(savedFin);
-    }
-
-    try {
-      // 3. Ambil data piutang tw_debts untuk cek status pelunasan bon
-      const { data: debtData } = await supabase.from("tw_debts").select("*");
-      if (debtData) {
-        loadedDebts = debtData;
-        localStorage.setItem("kasirq_piutang", JSON.stringify(debtData));
-      } else {
-        loadedDebts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
-      }
-    } catch (e) {
-      loadedDebts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
-    }
-
-    try {
-      // 4. Ambil data produk untuk total modal (buyPrice * stock)
-      const { data: prodData } = await supabase.from("tw_products").select("*");
-      if (prodData) {
-        loadedProducts = prodData;
-        localStorage.setItem("tw_products", JSON.stringify(prodData));
-      } else {
-        loadedProducts = JSON.parse(localStorage.getItem("tw_products") || "[]");
-      }
-    } catch (e) {
-      loadedProducts = JSON.parse(localStorage.getItem("tw_products") || "[]");
-    }
-
-    setSalesHistory(loadedSales);
-    setFinancesHistory(loadedFinances);
-    setDebtsHistory(loadedDebts);
-    setProductsList(loadedProducts);
   };
 
   useEffect(() => {
-    loadFinancialData();
-
+    void loadFinancialData();
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
+    const handleStorageChange = () => void loadFinancialData();
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
-    const handleStorageChange = () => loadFinancialData();
     window.addEventListener("storage", handleStorageChange);
-
-    const salesChannel = supabase
-      .channel("public:tw_sales_history_finance_v3")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_sales_history" }, () => {
-        loadFinancialData();
-      })
-      .subscribe();
-
-    const financesChannel = supabase
-      .channel("public:tw_finances_finance_v3")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_finances" }, () => {
-        loadFinancialData();
-      })
-      .subscribe();
-
-    const debtsChannel = supabase
-      .channel("public:tw_debts_finance_v3")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_debts" }, () => {
-        loadFinancialData();
-      })
-      .subscribe();
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("storage", handleStorageChange);
-      supabase.removeChannel(salesChannel);
-      supabase.removeChannel(financesChannel);
-      supabase.removeChannel(debtsChannel);
     };
   }, []);
 
-  // 1. Akumulasi Modal Produk (buyPrice * stock)
-  const totalModalProduk = productsList.reduce((sum, p) => {
-    const buy = Number(p.buyPrice ?? p.buyprice ?? 0);
-    const st = Number(p.stock ?? 0);
-    return sum + (buy * st);
+  const nonCancelledSales = salesHistory.filter((sale) => !["cancelled", "dibatalkan"].includes(String(sale.status ?? "").trim().toLowerCase()));
+  const debtByInvoice = new Map(debtsHistory.map((debt: any) => [debt.trxid ?? debt.trxId, debt]));
+
+  // Current inventory value is an asset balance, not a historical expense.
+  const totalModalKeseluruhan = productsList.reduce((sum, product) => {
+    return sum + Number(product.buyPrice ?? product.buyprice ?? 0) * Number(product.stock ?? 0);
   }, 0);
 
-  // 2. Pengeluaran lain dari tw_finances (tipe 'Keluar')
-  const totalPengeluaranLain = financesHistory
-    .filter((f) => (f.type || "").toLowerCase() === "keluar")
-    .reduce((sum, f) => sum + Number(f.amount || f.total || 0), 0);
+  const isDebtSale = (sale: any) => {
+    const status = String(sale.status ?? "").toLowerCase();
+    return status.includes("bon") || status.includes("piutang") || status.includes("unpaid");
+  };
+  const debtRemaining = (sale: any) => {
+    const debt: any = debtByInvoice.get(sale.id);
+    if (!debt) return Math.max(0, Number(sale.total ?? 0) - Number(sale.pay ?? 0));
+    return Math.max(0, Number(debt.remainingamount ?? debt.remainingAmount ?? 0));
+  };
+  const debtPaid = (sale: any) => {
+    const debt: any = debtByInvoice.get(sale.id);
+    return Math.max(0, Number(debt?.paidamount ?? debt?.paidAmount ?? sale.pay ?? 0));
+  };
 
-  const totalModalKeseluruhan = totalModalProduk + totalPengeluaranLain;
-
-  // 3. Pemasukan Kas: Penjualan Lunas (Tunai/Transfer) + Transaksi Bon yang sudah Lunas/Terbayar
-  const penjualanLunas = salesHistory.filter((s: any) => {
-    const statusText = (s.status || "").toLowerCase();
-    const isBon = statusText.includes("bon") || statusText.includes("piutang") || statusText.includes("unpaid");
-    
-    const matchingDebt = debtsHistory.find((d: any) => d.trxid === s.id || d.trxId === s.id || d.id === s.id);
-    const isDebtPaidOff = matchingDebt && (matchingDebt.status === "Terbayar" || matchingDebt.status === "Lunas" || Number(matchingDebt.remainingamount ?? matchingDebt.remainingAmount ?? 0) <= 0);
-
-    return (!isBon) || isDebtPaidOff;
+  const penjualanLunas = nonCancelledSales.filter((sale) => {
+    if (!isDebtSale(sale)) return true;
+    return debtRemaining(sale) <= 0;
   });
+  const penjualanBonAktif = nonCancelledSales
+    .filter((sale) => isDebtSale(sale) && debtRemaining(sale) > 0)
+    .map((sale) => ({ ...sale, outstandingAmount: debtRemaining(sale), collectedAmount: debtPaid(sale) }));
 
-  const penjualanBonAktif = salesHistory.filter((s: any) => {
-    const statusText = (s.status || "").toLowerCase();
-    const isBon = statusText.includes("bon") || statusText.includes("piutang") || statusText.includes("unpaid");
-    
-    const matchingDebt = debtsHistory.find((d: any) => d.trxid === s.id || d.trxId === s.id || d.id === s.id);
-    const isDebtPaidOff = matchingDebt && (matchingDebt.status === "Terbayar" || matchingDebt.status === "Lunas" || Number(matchingDebt.remainingamount ?? matchingDebt.remainingAmount ?? 0) <= 0);
+  // Cash received includes initial partial payments and later installments, even while a debt is still open.
+  const totalKasMasukKeseluruhan = nonCancelledSales.reduce((sum, sale) => {
+    return sum + (isDebtSale(sale) ? debtPaid(sale) : Number(sale.total ?? 0));
+  }, 0);
 
-    return isBon && !isDebtPaidOff;
-  });
+  // Cost of goods sold uses the buy-price snapshot stored with each sale item.
+  const productCostBySku = new Map(productsList.map((product: any) => [product.id ?? product.skuCode, Number(product.buyPrice ?? product.buyprice ?? 0)]));
+  const totalHpp = nonCancelledSales.reduce((sum, sale) => {
+    const items = Array.isArray(sale.items) ? sale.items : [];
+    return sum + items.reduce((itemSum: number, item: any) => {
+      const quantity = Number(item.qty ?? item.quantity ?? 0);
+      const unitCost = Number(item.buyPrice ?? productCostBySku.get(item.skuCode ?? item.productId) ?? 0);
+      return itemSum + quantity * unitCost;
+    }, 0);
+  }, 0);
 
-  const pemasukanPelunasanFinances = financesHistory.filter((f: any) => {
-    const type = (f.type || "").toLowerCase();
-    return type === "masuk";
-  });
+  const totalPengeluaranOperasional = financesHistory
+    .filter((finance) => {
+      const type = String(finance.type ?? "").toLowerCase();
+      const category = String(finance.category ?? "").toLowerCase();
+      return (type === "keluar" || type === "pengeluaran") && category !== "pembelian" && category !== "pembatalan penjualan";
+    })
+    .reduce((sum, finance) => sum + Number(finance.amount ?? 0), 0);
 
-  const totalOmzetLunas = penjualanLunas.reduce((sum, trx) => sum + (trx.total || 0), 0);
-  const totalFinancesMasuk = pemasukanPelunasanFinances.reduce((sum, fin) => sum + Number(fin.amount || fin.total || 0), 0);
-
-  const totalKasMasukKeseluruhan = totalOmzetLunas; 
-  const totalPiutangBelumBayar = penjualanBonAktif.reduce((sum, trx) => sum + (trx.total || 0), 0);
-  const estimatedProfit = totalKasMasukKeseluruhan - totalModalKeseluruhan;
+  const totalPiutangBelumBayar = debtsHistory
+    .filter((debt: any) => debt.status !== "Dibatalkan")
+    .reduce((sum, debt: any) => sum + Math.max(0, Number(debt.remainingamount ?? debt.remainingAmount ?? 0)), 0);
+  const estimatedProfit = nonCancelledSales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0) - totalHpp - totalPengeluaranOperasional;
 
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
@@ -233,9 +171,9 @@ export default function KeuanganPage() {
           </div>
 
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #0284C7", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
-            <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Estimasi Selisih / Kas Bersih</span>
+            <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Estimasi Laba Operasional</span>
             <strong style={{ fontSize: "1.3rem", color: "#0284C7", fontWeight: "700" }}>Rp {estimatedProfit.toLocaleString("id-ID")}</strong>
-            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Kas Masuk dikurangi Total Modal</span>
+            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Penjualan dikurangi HPP dan pengeluaran operasional</span>
           </div>
 
         </div>
@@ -266,7 +204,7 @@ export default function KeuanganPage() {
                           </strong>
                           <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: "500" }}>{s.date ? new Date(s.date).toLocaleString("id-ID") : "-"}</span>
                         </div>
-                        <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#059669" }}>+Rp {(s.total || 0).toLocaleString("id-ID")}</span>
+                        <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#059669" }}>+Rp {Number(s.outstandingAmount ?? s.total ?? 0).toLocaleString("id-ID")}</span>
                       </div>
                     );
                   })

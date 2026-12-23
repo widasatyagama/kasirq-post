@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { supabase } from "@/lib/supabase";
 
 export default function KasirPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -11,6 +10,10 @@ export default function KasirPage() {
   const [payAmount, setPayAmount] = useState<number | "">("");
   const [paymentMethod, setPaymentMethod] = useState<string>("cash");
   const [customerName, setCustomerName] = useState("");
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId) || null;
+  const activeCustomerPriceMode: "retail" | "wholesale" = selectedCustomer?.price_tier === "wholesale" ? "wholesale" : "retail";
   const [isOnline, setIsOnline] = useState(true);
   const [message, setMessage] = useState("");
 
@@ -30,15 +33,15 @@ export default function KasirPage() {
 
   const loadProducts = async () => {
     try {
-      const { data, error } = await supabase.from("tw_products").select("*");
-      if (!error && data) {
-        const activeOnly = data.filter((p: any) => p.isActive !== false && p.status !== "inactive");
-        setProducts(activeOnly);
-        localStorage.setItem("tw_products", JSON.stringify(data));
-      } else {
-        fallbackLoadLocal();
+      const response = await fetch("/api/products", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) {
+        throw new Error(result.error || "Gagal memuat produk.");
       }
-    } catch (e) {
+      const activeOnly = result.data.filter((p: any) => p.isActive !== false && p.status !== "inactive" && p.status !== "archived");
+      setProducts(activeOnly);
+      localStorage.setItem("tw_products", JSON.stringify(activeOnly));
+    } catch {
       fallbackLoadLocal();
     }
   };
@@ -48,9 +51,9 @@ export default function KasirPage() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        const activeOnly = parsed.filter((p: any) => p.isActive !== false && p.status !== "inactive");
+        const activeOnly = parsed.filter((p: any) => p.isActive !== false && p.status !== "inactive" && p.status !== "archived");
         setProducts(activeOnly);
-      } catch (e) {
+      } catch {
         setProducts([]);
       }
     }
@@ -58,6 +61,7 @@ export default function KasirPage() {
 
   useEffect(() => {
     loadProducts();
+    fetch("/api/customers", { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setCustomers(r.data); }).catch(() => {});
 
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
@@ -90,13 +94,6 @@ export default function KasirPage() {
 
     window.addEventListener("keydown", handleGlobalKeyDown);
 
-    const channel = supabase
-      .channel("public:tw_products_kasir")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_products" }, () => {
-        loadProducts();
-      })
-      .subscribe();
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
@@ -105,7 +102,6 @@ export default function KasirPage() {
       if (kasirScannerRef.current) {
         kasirScannerRef.current.clear().catch(() => {});
       }
-      supabase.removeChannel(channel);
     };
   }, [scanBuffer]);
 
@@ -147,7 +143,7 @@ export default function KasirPage() {
 
   const handleOpenModal = (product: any) => {
     setSelectedProduct(product);
-    setModalPriceType("retail");
+    setModalPriceType(activeCustomerPriceMode);
     setQtyMode("1");
     setCustomQty("1");
     setIsModalOpen(true);
@@ -273,105 +269,61 @@ export default function KasirPage() {
       alert("Keranjang masih kosong! Silakan pilih barang terlebih dahulu.");
       return;
     }
-
-    if (paymentMethod === "cash") {
-      if (typeof payAmount !== "number" || payAmount < totalCart) {
-        alert("Nominal pembayaran tunai kurang dari total belanja!");
-        return;
-      }
-    } else if (paymentMethod === "piutang") {
-      if (!customerName.trim()) {
-        alert("Mohon masukkan nama pelanggan untuk transaksi Bon (Piutang)!");
-        return;
-      }
+    if (!isOnline) {
+      alert("Transaksi membutuhkan koneksi server. Data lokal tidak akan dianggap sebagai transaksi berhasil.");
+      return;
     }
-
-    let transactionStatus = "Tunai";
-    if (paymentMethod === "transfer") {
-      transactionStatus = "Transfer";
-    } else if (paymentMethod === "piutang") {
-      transactionStatus = "Bon";
+    if (paymentMethod === "cash" && (typeof payAmount !== "number" || payAmount < totalCart)) {
+      alert("Nominal pembayaran tunai kurang dari total belanja!");
+      return;
     }
-
-    const transactionId = "TRX-" + Date.now();
-    const resolvedCustomer = customerName.trim() ? customerName.trim() : (paymentMethod === "piutang" ? "Pelanggan Bon" : "Umum / Tunai");
-
-    const transaction = {
-      id: transactionId,
-      date: new Date().toISOString(),
-      created_at: new Date().toISOString(),
-      items: cart,
-      total: totalCart,
-      pay: paymentMethod === "cash" ? payAmount : totalCart,
-      change: paymentMethod === "cash" ? changeAmount : 0,
-      status: transactionStatus,
-    };
-
-    const { error: saleError } = await supabase.from("tw_sales_history").insert([transaction]);
-    if (saleError) {
-      alert("Gagal mencatat riwayat omset: " + saleError.message);
+    if (paymentMethod === "piutang" && !selectedCustomerId) {
+      alert("Mohon masukkan nama pelanggan untuk transaksi Bon (Piutang)!");
       return;
     }
 
-    const transactionWithCustomer = {
-      ...transaction,
+    const transactionStatus = paymentMethod === "transfer" ? "Transfer" : paymentMethod === "piutang" ? "Bon" : "Tunai";
+    const transactionId = "TRX-" + Date.now();
+    const resolvedCustomer = selectedCustomer?.name || customerName.trim() || (paymentMethod === "piutang" ? "Pelanggan Bon" : "Umum / Tunai");
+    const paidAmount = paymentMethod === "cash" ? Number(payAmount) : paymentMethod === "transfer" ? totalCart : 0;
+    const transaction = {
+      id: transactionId,
+      date: new Date().toISOString(),
+      items: cart,
+      total: Number(totalCart.toFixed(2)),
+      pay: paidAmount,
+      change: paymentMethod === "cash" ? Number(changeAmount.toFixed(2)) : 0,
+      status: transactionStatus,
       customerName: resolvedCustomer,
+      customerId: selectedCustomerId || null,
+      paymentMethod,
     };
-    const savedHistory = JSON.parse(localStorage.getItem("tw_sales_history") || "[]");
-    localStorage.setItem("tw_sales_history", JSON.stringify([transactionWithCustomer, ...savedHistory]));
 
-    if (paymentMethod === "piutang") {
-      const newDebtRecord = {
-        id: "PIU-" + Date.now(),
-        trxid: transactionId,
-        customername: resolvedCustomer,
-        amount: totalCart,
-        paidamount: 0,
-        remainingamount: totalCart,
-        date: new Date().toISOString(),
-        status: "Belum Lunas",
-      };
-
-      const { error: debtError } = await supabase.from("tw_debts").insert([newDebtRecord]);
-      if (debtError) {
-        console.error("Gagal mencatat piutang ke Supabase:", debtError.message);
+    try {
+      const response = await fetch("/api/sales", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(transaction),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Transaksi gagal disimpan.");
+        return;
       }
 
-      const savedDebts = JSON.parse(localStorage.getItem("kasirq_piutang") || "[]");
-      localStorage.setItem("kasirq_piutang", JSON.stringify([newDebtRecord, ...savedDebts]));
+      const savedHistory = JSON.parse(localStorage.getItem("tw_sales_history") || "[]");
+      localStorage.setItem("tw_sales_history", JSON.stringify([{ ...transaction, customerName: resolvedCustomer }, ...savedHistory]));
+      await loadProducts();
+
+      setMessage(`✓ Transaksi Berhasil! Status (${transactionStatus}) & Pelanggan (${resolvedCustomer}) tercatat.`);
+      setCart([]);
+      setPayAmount("");
+      setCustomerName("");
+      setSelectedCustomerId("");
+      setTimeout(() => setMessage(""), 4000);
+    } catch {
+      alert("Koneksi gagal. Transaksi belum dipastikan tersimpan. Periksa riwayat sebelum mencoba kembali.");
     }
-
-    const existingCustomers = JSON.parse(localStorage.getItem("tw_customers") || "[]");
-    if (!existingCustomers.some((c: any) => c.name.toLowerCase() === resolvedCustomer.toLowerCase())) {
-      const newCustRecord = {
-        id: "CUST-" + Date.now(),
-        name: resolvedCustomer,
-        lastTransactionDate: new Date().toISOString(),
-        totalSpent: totalCart,
-      };
-      localStorage.setItem("tw_customers", JSON.stringify([newCustRecord, ...existingCustomers]));
-    }
-
-    for (const cartItem of cart) {
-      const currentProd = products.find((p) => p.skuCode === cartItem.skuCode);
-      if (currentProd) {
-        const currentStock = Number(currentProd.stock || 0);
-        const newStock = Math.max(0, currentStock - cartItem.qty);
-        
-        await supabase
-          .from("tw_products")
-          .update({ stock: Number(newStock.toFixed(4)) })
-          .eq("skuCode", cartItem.skuCode);
-      }
-    }
-
-    await loadProducts();
-
-    setMessage(`✓ Transaksi Berhasil! Status (${transactionStatus}) & Pelanggan (${resolvedCustomer}) tercatat.`);
-    setCart([]);
-    setPayAmount("");
-    setCustomerName("");
-    setTimeout(() => setMessage(""), 4000);
   };
 
   const modalPreview = calculateModalResult();
@@ -519,7 +471,8 @@ export default function KasirPage() {
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
                       <span style={{ fontSize: "0.75rem", color: "#475569", fontWeight: "500" }}>Qty: {item.qty} {item.unit || ""}</span>
                       <select
-                        value={item.priceMode || "retail"}
+                        value={selectedCustomerId ? activeCustomerPriceMode : (item.priceMode || "retail")}
+                        disabled={true}
                         onChange={(e) => handleItemPriceModeChange(item.skuCode, e.target.value as "retail" | "wholesale")}
                         style={{ fontSize: "0.75rem", padding: "2px 6px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "4px", color: "#0284C7", fontWeight: "600" }}
                       >
@@ -566,24 +519,21 @@ export default function KasirPage() {
 
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", color: paymentMethod === "piutang" ? "#DC2626" : "#334155", marginBottom: "4px", fontWeight: "600" }}>
-                Nama Pelanggan {paymentMethod === "piutang" ? "(Wajib untuk Bon)" : "(Opsional)"}
+                Pelanggan {paymentMethod === "piutang" ? "(Wajib untuk Bon)" : "(Opsional)"}
               </label>
-              <input
-                type="text"
-                placeholder="Masukkan nama pelanggan..."
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "10px 12px",
-                  background: paymentMethod === "piutang" ? "#FEF2F2" : "#FFFFFF",
-                  border: paymentMethod === "piutang" ? "1px solid #DC2626" : "1px solid #CBD5E1",
-                  borderRadius: "8px",
-                  color: "#0F172A",
-                  fontSize: "0.85rem",
-                  fontWeight: "500",
-                }}
-              />
+              <select value={selectedCustomerId} onChange={(e) => {
+                const id = e.target.value;
+                setSelectedCustomerId(id);
+                const customer = customers.find((entry) => entry.id === id);
+                setCustomerName(customer?.name || "");
+                const mode = customer?.price_tier === "wholesale" ? "wholesale" : "retail";
+                setModalPriceType(mode);
+                setCart(current => current.map(item => ({ ...item, priceMode: mode, sellPrice: getProductPrice(item, mode) })));
+              }} style={{ width: "100%", padding: "10px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem" }}>
+                <option value="">Pelanggan umum (harga eceran)</option>
+                {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} — {customer.price_tier === "wholesale" ? "Harga Grosir" : "Harga Eceran"}</option>)}
+              </select>
+              <small style={{ display: "block", marginTop: 4, color: "#64748B" }}>Skema harga otomatis mengikuti data pelanggan. Pelanggan umum memakai harga eceran.</small>
             </div>
 
             {paymentMethod === "cash" && (
@@ -639,40 +589,9 @@ export default function KasirPage() {
 
             <form onSubmit={handleConfirmAddToCart} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               <div>
-                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "6px", fontWeight: "600" }}>Pilih Level Harga</label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                  <button
-                    type="button"
-                    onClick={() => setModalPriceType("retail")}
-                    style={{
-                      padding: "10px",
-                      borderRadius: "6px",
-                      border: modalPriceType === "retail" ? "2px solid #059669" : "1px solid #CBD5E1",
-                      background: modalPriceType === "retail" ? "#D1FAE5" : "#F8FAFC",
-                      color: modalPriceType === "retail" ? "#065F46" : "#475569",
-                      fontSize: "0.8rem",
-                      fontWeight: "600",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Retail: Rp {Number(selectedProduct.retailPrice || selectedProduct.sellPrice || 0).toLocaleString("id-ID")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModalPriceType("wholesale")}
-                    style={{
-                      padding: "10px",
-                      borderRadius: "6px",
-                      border: modalPriceType === "wholesale" ? "2px solid #D97706" : "1px solid #CBD5E1",
-                      background: modalPriceType === "wholesale" ? "#FEF3C7" : "#F8FAFC",
-                      color: modalPriceType === "wholesale" ? "#92400E" : "#475569",
-                      fontSize: "0.8rem",
-                      fontWeight: "600",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Grosir: Rp {Number(selectedProduct.wholesalePrice || 0).toLocaleString("id-ID")}
-                  </button>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "6px", fontWeight: "600" }}>Skema Harga Aktif</label>
+                <div style={{ padding: "10px 12px", border: "1px solid #CBD5E1", borderRadius: 6, background: modalPriceType === "wholesale" ? "#FEF3C7" : "#D1FAE5", color: modalPriceType === "wholesale" ? "#92400E" : "#065F46", fontSize: "0.82rem", fontWeight: 700 }}>
+                  {modalPriceType === "wholesale" ? "Harga Grosir pelanggan terpilih" : "Harga Eceran"}
                 </div>
               </div>
 

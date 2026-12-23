@@ -84,6 +84,14 @@ export default function RootLayout({
     };
   }, []);
 
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      window.location.href = "/login";
+    }
+  };
+
   const toggleSidebar = (collapse: boolean) => {
     setIsSidebarCollapsed(collapse);
     localStorage.setItem("tw_sidebar_collapsed", String(collapse));
@@ -97,6 +105,7 @@ export default function RootLayout({
         <meta name="theme-color" content="#060911" />
       </head>
       <body>
+        {pathname === "/login" || pathname === "/setup" ? children : (
         <div className="tw-dashboard" style={{ display: "flex", position: "relative", minHeight: "100vh", overflowX: "hidden" }}>
           
           {/* SIDEBAR / NAVBAR GLOBAL */}
@@ -222,6 +231,7 @@ export default function RootLayout({
                   <strong style={{ fontSize: "0.75rem" }}>{storeName}</strong>
                   <small style={{ fontSize: "0.65rem" }}>{isOnline ? "(Online)" : "Offline (Terputus)"}</small>
                 </div>
+                <button type="button" onClick={handleLogout} style={{ marginLeft: "auto", padding: "7px 9px", borderRadius: "7px", border: "1px solid #475569", background: "#1E293B", color: "#F8FAFC", cursor: "pointer", fontSize: "0.72rem", fontWeight: 600 }}>Keluar</button>
               </div>
             </aside>
           </div>
@@ -273,6 +283,7 @@ export default function RootLayout({
           </div>
 
         </div>
+        )}
       </body>
     </html>
   );

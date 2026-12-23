@@ -1,15 +1,24 @@
+# Dependencies
 node_modules/
+
+# Next.js
 .next/
 out/
 build/
 dist/
 
-# Local Environment & Database
+# Local environment files and secrets
 .env
+.env.*
+!.env.example
+
+# Logs
 *.log
+
+# Local databases
 prisma/*.db
 prisma/*.db-journal
 
-# OS Files
+# OS files
 .DS_Store
 Thumbs.db
