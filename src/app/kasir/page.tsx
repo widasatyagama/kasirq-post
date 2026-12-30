@@ -12,6 +12,12 @@ export default function KasirPage() {
   const [customerName, setCustomerName] = useState("");
   const [customers, setCustomers] = useState<any[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
+  const [newCustomerName, setNewCustomerName] = useState("");
+  const [newCustomerPhone, setNewCustomerPhone] = useState("");
+  const [newCustomerAddress, setNewCustomerAddress] = useState("");
+  const [newCustomerTier, setNewCustomerTier] = useState<"retail" | "wholesale">("retail");
+  const [savingCustomer, setSavingCustomer] = useState(false);
   const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId) || null;
   const activeCustomerPriceMode: "retail" | "wholesale" = selectedCustomer?.price_tier === "wholesale" ? "wholesale" : "retail";
   const [isOnline, setIsOnline] = useState(true);
@@ -263,6 +269,37 @@ export default function KasirPage() {
 
   const totalCart = cart.reduce((sum, item) => sum + (item.sellPrice || 0) * item.qty, 0);
   const changeAmount = paymentMethod === "cash" && typeof payAmount === "number" && payAmount >= totalCart ? payAmount - totalCart : 0;
+
+
+  const handleSaveCustomerFromKasir = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCustomerName.trim()) { alert("Nama pelanggan wajib diisi."); return; }
+    setSavingCustomer(true);
+    try {
+      const response = await fetch("/api/customers", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newCustomerName.trim(), phone: newCustomerPhone.trim(), address: newCustomerAddress.trim(), priceTier: newCustomerTier }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.data?.id) { alert(result.error || "Pelanggan gagal disimpan."); return; }
+      const saved = result.data;
+      const refreshed = await fetch("/api/customers", { cache: "no-store" });
+      const freshResult = await refreshed.json();
+      const list = refreshed.ok && freshResult.success && Array.isArray(freshResult.data) ? freshResult.data : [...customers.filter((item) => item.id !== saved.id), saved];
+      setCustomers(list);
+      localStorage.setItem("tw_customers", JSON.stringify(list));
+      setSelectedCustomerId(saved.id);
+      setCustomerName(saved.name);
+      const mode = saved.price_tier === "wholesale" ? "wholesale" : "retail";
+      setModalPriceType(mode);
+      setCart(current => current.map(item => ({ ...item, priceMode: mode, sellPrice: getProductPrice(item, mode) })));
+      setNewCustomerName(""); setNewCustomerPhone(""); setNewCustomerAddress(""); setNewCustomerTier("retail");
+      setIsCustomerModalOpen(false);
+      setMessage(result.existing ? "Pelanggan sudah terdaftar dan dipilih." : "Pelanggan baru tersimpan dan dipilih.");
+      setTimeout(() => setMessage(""), 3500);
+    } catch { alert("Koneksi gagal. Pelanggan belum dipastikan tersimpan."); }
+    finally { setSavingCustomer(false); }
+  };
 
   const handleCheckout = async () => {
     if (cart.length === 0) {
@@ -524,6 +561,7 @@ export default function KasirPage() {
                 {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} — {customer.price_tier === "wholesale" ? "Harga Grosir" : "Harga Eceran"}</option>)}
               </select>
               <small style={{ display: "block", marginTop: 4, color: "#64748B" }}>Skema harga otomatis mengikuti data pelanggan. Pelanggan umum memakai harga eceran.</small>
+              <button type="button" onClick={() => setIsCustomerModalOpen(true)} style={{ marginTop: "8px", padding: "8px 12px", background: "#EFF6FF", color: "#0369A1", border: "1px solid #BFDBFE", borderRadius: "7px", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}>+ Tambah Pelanggan Baru</button>
             </div>
 
             {paymentMethod === "cash" && (
@@ -567,6 +605,33 @@ export default function KasirPage() {
         </div>
 
       </div>
+
+
+      {isCustomerModalOpen && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, padding: 16 }}>
+          <form onSubmit={handleSaveCustomerFromKasir} style={{ width: "100%", maxWidth: 440, background: "#fff", borderRadius: 12, padding: 22, display: "flex", flexDirection: "column", gap: 12, boxShadow: "0 12px 36px rgba(0,0,0,.2)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong style={{ color: "#0F172A", fontSize: "1rem" }}>Tambah Pelanggan</strong>
+              <button type="button" onClick={() => setIsCustomerModalOpen(false)} style={{ border: 0, background: "transparent", fontSize: 20, cursor: "pointer", color: "#64748B" }}>×</button>
+            </div>
+            <label style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>Nama Pelanggan *
+              <input required value={newCustomerName} onChange={e => setNewCustomerName(e.target.value)} placeholder="Nama pelanggan" style={{ display: "block", width: "100%", marginTop: 5, padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A" }} />
+            </label>
+            <label style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>No. Telepon / WhatsApp
+              <input value={newCustomerPhone} onChange={e => setNewCustomerPhone(e.target.value)} placeholder="Nomor telepon" style={{ display: "block", width: "100%", marginTop: 5, padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A" }} />
+            </label>
+            <label style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>Alamat
+              <input value={newCustomerAddress} onChange={e => setNewCustomerAddress(e.target.value)} placeholder="Alamat pelanggan" style={{ display: "block", width: "100%", marginTop: 5, padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A" }} />
+            </label>
+            <label style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>Kategori Harga
+              <select value={newCustomerTier} onChange={e => setNewCustomerTier(e.target.value as "retail" | "wholesale")} style={{ display: "block", width: "100%", marginTop: 5, padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A", background: "#fff" }}>
+                <option value="retail">Eceran</option><option value="wholesale">Grosir</option>
+              </select>
+            </label>
+            <button disabled={savingCustomer} type="submit" style={{ padding: 11, border: 0, borderRadius: 7, background: "#059669", color: "#fff", fontWeight: 700, cursor: savingCustomer ? "wait" : "pointer" }}>{savingCustomer ? "Menyimpan..." : "Simpan & Pilih Pelanggan"}</button>
+          </form>
+        </div>
+      )}
 
       {/* MODAL PENGATURAN TAKARAN & HARGA */}
       {isModalOpen && selectedProduct && (
