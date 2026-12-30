@@ -89,17 +89,6 @@ export default function SupplierPage() {
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
       
-      {/* TOPBAR DENGAN CARD HEADER SOLID ELEGAN */}
-      <header className="tw-topbar" style={{ background: "transparent", borderBottom: "none", padding: "16px 24px 0 24px" }}>
-        <div className="tw-header-card" style={{ width: "100%", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "10px", padding: "12px 20px", boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div className="tw-breadcrumb">
-            <strong style={{ color: "#0F172A", fontSize: "0.95rem", fontWeight: "700" }}>MANAJEMEN SUPPLIER</strong>
-          </div>
-          <div className="tw-topbar-right" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-</div>
-        </div>
-      </header>
-
       <div className="tw-content" style={{ display: "grid", gridTemplateColumns: "1fr 1.5fr", gap: "20px", padding: "24px" }}>
         
         {/* FORM TAMBAH SUPPLIER */}
@@ -155,16 +144,16 @@ export default function SupplierPage() {
         {/* TABEL DATA SUPPLIER */}
         <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h3 className="tw-card-title" style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: "600" }}>Daftar Supplier [{suppliers.length}]</h3>
+            <h3 className="tw-card-title" style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: "600" }}>Daftar Supplier</h3>
           </div>
 
           <div style={{ overflowX: "auto", maxHeight: "450px", overflowY: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", textAlign: "left" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Nama Supplier</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Alamat / Kontak</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>No. Telepon</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Nama Supplier</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Alamat / Kontak</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>No. Telepon</th>
                 </tr>
               </thead>
               <tbody>
@@ -177,9 +166,9 @@ export default function SupplierPage() {
                 ) : (
                   suppliers.map((s, idx) => (
                     <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
-                      <td style={{ padding: "10px", fontWeight: "600", color: "#0F172A" }}>{s.name}</td>
-                      <td style={{ padding: "10px", color: "#64748B", fontWeight: "500" }}>{s.contact || "-"}</td>
-                      <td style={{ padding: "10px", color: "#0284C7", fontWeight: "600" }}>{s.phone || "-"}</td>
+                      <td style={{ padding: "10px", fontWeight: "600", color: "#0F172A", textAlign: "left" }}>{s.name}</td>
+                      <td style={{ padding: "10px", color: "#64748B", fontWeight: "500", textAlign: "left" }}>{s.contact || "-"}</td>
+                      <td style={{ padding: "10px", color: "#0284C7", fontWeight: "600", textAlign: "center" }}>{s.phone || "-"}</td>
                     </tr>
                   ))
                 )}
