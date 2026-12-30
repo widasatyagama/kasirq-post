@@ -77,18 +77,24 @@ export default function KeuanganPage() {
     return Math.max(0, Number(debt?.paidamount ?? debt?.paidAmount ?? sale.pay ?? 0));
   };
 
-  const penjualanLunas = nonCancelledSales.filter((sale) => {
-    if (!isDebtSale(sale)) return true;
-    return debtRemaining(sale) <= 0;
-  });
-  const penjualanBonAktif = nonCancelledSales
-    .filter((sale) => isDebtSale(sale) && debtRemaining(sale) > 0)
-    .map((sale) => ({ ...sale, outstandingAmount: debtRemaining(sale), collectedAmount: debtPaid(sale) }));
+  // Cash flow is sourced from the finance ledger so initial Bon payments,
+  // later installments, and other receipts are included exactly once.
+  const pemasukanKas = financesHistory
+    .filter((finance) => ["masuk", "pemasukan"].includes(String(finance.type ?? "").trim().toLowerCase()))
+    .sort((a, b) => new Date(b.date ?? b.created_at ?? 0).getTime() - new Date(a.date ?? a.created_at ?? 0).getTime());
+  const totalKasMasukKeseluruhan = pemasukanKas.reduce((sum, finance) => sum + Math.max(0, Number(finance.amount ?? 0)), 0);
 
-  // Cash received includes initial partial payments and later installments, even while a debt is still open.
-  const totalKasMasukKeseluruhan = nonCancelledSales.reduce((sum, sale) => {
-    return sum + (isDebtSale(sale) ? debtPaid(sale) : Number(sale.total ?? 0));
-  }, 0);
+  // Outstanding Bon is read from the debt ledger, not inferred from sales status.
+  const penjualanBonAktif = debtsHistory
+    .filter((debt: any) => !["dibatalkan", "cancelled"].includes(String(debt.status ?? "").trim().toLowerCase()))
+    .map((debt: any) => ({
+      ...debt,
+      outstandingAmount: Math.max(0, Number(debt.remainingamount ?? debt.remainingAmount ?? 0)),
+      trxLabel: debt.trxid ?? debt.trxId ?? debt.id,
+      customerLabel: debt.customername ?? debt.customerName ?? "Pelanggan",
+    }))
+    .filter((debt: any) => debt.outstandingAmount > 0)
+    .sort((a: any, b: any) => new Date(b.date ?? b.created_at ?? 0).getTime() - new Date(a.date ?? a.created_at ?? 0).getTime());
 
   // Cost of goods sold uses the buy-price snapshot stored with each sale item.
   const productCostBySku = new Map(productsList.map((product: any) => [product.id ?? product.skuCode, Number(product.buyPrice ?? product.buyprice ?? 0)]));
@@ -109,9 +115,7 @@ export default function KeuanganPage() {
     })
     .reduce((sum, finance) => sum + Number(finance.amount ?? 0), 0);
 
-  const totalPiutangBelumBayar = debtsHistory
-    .filter((debt: any) => debt.status !== "Dibatalkan")
-    .reduce((sum, debt: any) => sum + Math.max(0, Number(debt.remainingamount ?? debt.remainingAmount ?? 0)), 0);
+  const totalPiutangBelumBayar = penjualanBonAktif.reduce((sum: number, debt: any) => sum + debt.outstandingAmount, 0);
   const estimatedProfit = nonCancelledSales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0) - totalHpp - totalPengeluaranOperasional;
 
   return (
