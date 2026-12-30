@@ -161,12 +161,12 @@ export default function PiutangPage() {
               <thead>
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
                   <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>ID Trx / Tgl Bon</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Nama Pelanggan</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Total Piutang</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Sudah Dibayar</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Sisa Piutang</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Jatuh Tempo (7 Hari)</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Status</th>
+                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Nama Pelanggan</th>
+                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Total Piutang</th>
+                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Sudah Dibayar</th>
+                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Sisa Piutang</th>
+                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Jatuh Tempo (7 Hari)</th>
+                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Status</th>
                   <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Aksi</th>
                 </tr>
               </thead>
