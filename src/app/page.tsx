@@ -37,6 +37,7 @@ export default function DashboardPage() {
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [jakartaNow, setJakartaNow] = useState<Date | null>(null);
 
   const loadDashboardData = useCallback(async () => {
     setLoading(true);
@@ -87,6 +88,13 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const updateJakartaClock = () => setJakartaNow(new Date());
+    updateJakartaClock();
+    const clockInterval = window.setInterval(updateJakartaClock, 1000);
+    return () => window.clearInterval(clockInterval);
   }, []);
 
   useEffect(() => {
@@ -175,6 +183,10 @@ export default function DashboardPage() {
           <div className="dashboard-eyebrow">RINGKASAN OPERASIONAL</div>
           <h1>Dashboard Toko</h1>
           <p>Pantau penjualan, persediaan, dan piutang dalam satu tampilan.</p>
+        </div>
+        <div className="dashboard-clock" aria-label="Waktu Indonesia Barat">
+          <strong>{jakartaNow ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "2-digit", month: "long", year: "numeric" }).format(jakartaNow) : "Memuat tanggal…"}</strong>
+          <span>{jakartaNow ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(jakartaNow) + " WIB" : "--:--:-- WIB"}</span>
         </div>
       </header>
 
@@ -265,6 +277,9 @@ export default function DashboardPage() {
         .dashboard-eyebrow { color:#64748b; font-size:.68rem; font-weight:800; letter-spacing:.13em; margin-bottom:5px; }
         .dashboard-heading h1 { color:#0f172a; font-size:1.35rem; line-height:1.25; font-weight:750; }
         .dashboard-heading p { color:#64748b; font-size:.83rem; margin-top:5px; }
+        .dashboard-clock { display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0; color:#0f172a; text-align:right; font-variant-numeric:tabular-nums; }
+        .dashboard-clock strong { font-size:.82rem; font-weight:700; }
+        .dashboard-clock span { color:#0f766e; font-size:1.12rem; font-weight:800; letter-spacing:.045em; }
         .dashboard-alert { margin:14px 24px 0; padding:12px 15px; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; color:#9a3412; font-size:.78rem; }
         .dashboard-alert ul { margin:6px 0 5px 18px; }
         .dashboard-alert span { color:#7c2d12; }
