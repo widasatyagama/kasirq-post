@@ -103,7 +103,7 @@ export default function DashboardPage() {
 
   const metrics = useMemo(() => {
     const activeSales = data.sales.filter((sale) => !cancelled(sale));
-    const debtByInvoice = new Map(data.debts.map((debt: any) => [String(debt.trxid ?? debt.trxId ?? ""), debt]));
+    const debtByInvoice = new Map<string, any>(data.debts.map((debt: any) => [String(debt.trxid ?? debt.trxId ?? ""), debt] as const));
     const outstanding = data.debts.reduce((sum, debt: any) => {
       const debtStatus = String(debt.status ?? "").trim().toLowerCase();
       if (debtStatus === "dibatalkan") return sum;
@@ -290,7 +290,7 @@ export default function DashboardPage() {
         .dashboard-marquee-track { display:flex; align-items:center; gap:34px; width:max-content; white-space:nowrap; padding-left:100%; animation:dashboardTicker 42s linear infinite; font-size:.78rem; font-weight:600; letter-spacing:.02em; }
         .dashboard-marquee-track span:first-child { color:#93c5fd; letter-spacing:.12em; }
         .dashboard-marquee:hover .dashboard-marquee-track { animation-play-state:paused; }
-        @keyframes dashboardTicker { from { transform:translateX(0); } to { transform:translateX(-100%); } }
+        @keyframes dashboardTicker { from { transform:translateX(0); } to { transform:translateX(-50%); } }
         .dashboard-heading { margin:22px 24px 0; padding:20px 22px; background:#fff; border:1px solid #e2e8f0; border-radius:14px; display:flex; align-items:center; justify-content:space-between; gap:18px; box-shadow:0 2px 8px rgba(15,23,42,.035); }
         .dashboard-eyebrow { color:#64748b; font-size:.68rem; font-weight:800; letter-spacing:.13em; margin-bottom:5px; }
         .dashboard-heading h1 { color:#0f172a; font-size:1.35rem; line-height:1.25; font-weight:750; }
@@ -338,7 +338,7 @@ export default function DashboardPage() {
         .dashboard-footer { display:flex; justify-content:space-between; gap:12px; padding:16px 24px 22px; color:#94a3b8; font-size:.66rem; }
         @media(max-width:1100px) { .dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }.dashboard-lower-grid { grid-template-columns:1fr; } }
         @media(max-width:650px) { .dashboard-heading { margin:14px 14px 0; padding:16px; align-items:flex-start; flex-direction:column; }.dashboard-heading h1 { font-size:1.15rem; }.dashboard-heading-actions { width:100%; justify-content:space-between; }.dashboard-alert { margin-left:14px; margin-right:14px; }.dashboard-metrics { padding:14px 14px 0; gap:10px; }.dashboard-metric { padding:13px; }.dashboard-metric-top { font-size:.68rem; }.dashboard-metric small { min-height:38px; }.dashboard-lower-grid { padding:14px 14px 0; gap:12px; }.dashboard-panel { padding:13px; }.dashboard-panel-heading { flex-wrap:wrap; }.dashboard-sale-row { grid-template-columns:minmax(0,1fr) auto; gap:8px; }.dashboard-sale-total { grid-column:2; }.dashboard-footer { padding:14px; flex-direction:column; }.dashboard-marquee-track { animation-duration:55s; } }
-        @media(prefers-reduced-motion:reduce) { .dashboard-marquee-track { animation:none; padding-left:12px; width:auto; flex-wrap:wrap; white-space:normal; } }
+        @media(prefers-reduced-motion:reduce) { .dashboard-marquee-track { animation:none; width:auto; flex-wrap:wrap; white-space:normal; }.dashboard-marquee-group[aria-hidden="true"] { display:none; }.dashboard-marquee-group { flex-wrap:wrap; padding:0 12px; } }
       `}</style>
     </main>
   );
