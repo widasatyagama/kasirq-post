@@ -269,7 +269,7 @@ export default function BarangPage() {
                   <th style={{ padding: "10px", fontWeight: "600" }}>Harga Modal</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Harga Retail (R)</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Harga Grosir (G)</th>
-                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600", minWidth: "190px" }}>Pengelolaan</th>
+
                 </tr>
               </thead>
               <tbody>
@@ -290,8 +290,9 @@ export default function BarangPage() {
                           style={{ color: "#0284C7", display: "block", fontSize: "0.8rem", fontWeight: "700", background: "transparent", border: 0, padding: 0, cursor: "pointer", textAlign: "left", textDecoration: "underline", textUnderlineOffset: "3px" }}
                         >{p.skuCode}</button>
                         <span style={{ color: "#64748B", fontSize: "0.75rem", fontWeight: "500", display: "block", marginTop: "2px" }}>{p.category || "Umum"}</span>
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "7px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "9px", marginTop: "7px", flexWrap: "wrap" }}>
                           <button type="button" onClick={() => handleOpenEdit(p)} style={{ border: 0, padding: 0, background: "transparent", color: "#0284C7", cursor: "pointer", fontSize: "0.72rem", fontWeight: 700 }}>Edit</button>
+                          <button type="button" onClick={() => openStockHistory(p)} style={{ border: 0, padding: 0, background: "transparent", color: "#0F766E", cursor: "pointer", fontSize: "0.72rem", fontWeight: 700 }}>Stok</button>
                           <button type="button" onClick={() => handleDelete(p.skuCode)} style={{ border: 0, padding: 0, background: "transparent", color: "#DC2626", cursor: "pointer", fontSize: "0.72rem", fontWeight: 700 }}>Hapus</button>
                         </div>
                       </td>
@@ -301,15 +302,6 @@ export default function BarangPage() {
                       <td style={{ padding: "10px", color: "#475569", fontWeight: "500" }}>Rp {Number(p.buyPrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {Number(p.retailPrice || p.sellPrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {Number(p.wholesalePrice || 0).toLocaleString("id-ID")}</td>
-                      <td style={{ padding: "10px 8px", textAlign: "center" }}>
-                        <button
-                          type="button"
-                          onClick={() => openStockHistory(p)}
-                          style={{ padding: "4px 12px", background: "#0F766E", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
-                        >
-                          Stok
-                        </button>
-                      </td>
                     </tr>
                   ))
                 )}
