@@ -372,3 +372,16 @@ input:focus, select:focus, textarea:focus {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.45); /* Warna semi-transparan elegan */
 }
+
+/* KasirQ: input angka diketik manual, tanpa spinner atau perubahan via scroll */
+input[type="number"],
+input[type="number"]:hover,
+input[type="number"]:focus {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
