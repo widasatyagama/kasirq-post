@@ -123,17 +123,6 @@ export default function PiutangPage() {
         </div>
       )}
 
-      {/* TOPBAR DENGAN CARD HEADER SOLID ELEGAN */}
-      <header className="tw-topbar" style={{ background: "transparent", borderBottom: "none", padding: "16px 24px 0 24px" }}>
-        <div className="tw-header-card" style={{ width: "100%", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "10px", padding: "12px 20px", boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div className="tw-breadcrumb">
-            <strong style={{ color: "#0F172A", fontSize: "0.95rem", fontWeight: "700" }}>MANAJEMEN PIUTANG &amp; PELUNASAN</strong>
-          </div>
-          <div className="tw-topbar-right" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-</div>
-        </div>
-      </header>
-
       <div className="tw-content" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "20px" }}>
 
         {payModalData && (
@@ -165,13 +154,13 @@ export default function PiutangPage() {
         )}
 
         <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
-          <h3 className="tw-card-title" style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: "600" }}>Daftar Piutang Pelanggan [{debts.length}]</h3>
+          <h3 className="tw-card-title" style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: "600" }}>Daftar Piutang Pelanggan</h3>
 
           <div style={{ overflowX: "auto", maxHeight: "500px", overflowY: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", textAlign: "left" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", textAlign: "center" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>ID Trx / Tanggal Bon</th>
+                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>ID Trx / Tgl Bon</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Nama Pelanggan</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Total Piutang</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Sudah Dibayar</th>
@@ -205,15 +194,15 @@ export default function PiutangPage() {
 
                     return (
                       <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
-                        <td style={{ padding: "10px" }}>
+                        <td style={{ padding: "10px", textAlign: "left" }}>
                           <span style={{ color: "#0284C7", display: "block", fontSize: "0.8rem", fontWeight: "600" }}>{tId}</span>
                           <span style={{ color: "#64748B", fontSize: "0.75rem", fontWeight: "500" }}>{dateVal ? new Date(dateVal).toLocaleString("id-ID") : "-"}</span>
                         </td>
-                        <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>{cName}</td>
-                        <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {amt.toLocaleString("id-ID")}</td>
-                        <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {paid.toLocaleString("id-ID")}</td>
-                        <td style={{ padding: "10px", color: "#DC2626", fontWeight: "600" }}>Rp {rem.toLocaleString("id-ID")}</td>
-                        <td style={{ padding: "10px" }}>
+                        <td style={{ padding: "10px", textAlign: "left", color: "#0F172A", fontWeight: "600" }}>{cName}</td>
+                        <td style={{ padding: "10px", textAlign: "center", color: "#D97706", fontWeight: "600" }}>Rp {amt.toLocaleString("id-ID")}</td>
+                        <td style={{ padding: "10px", textAlign: "center", color: "#059669", fontWeight: "600" }}>Rp {paid.toLocaleString("id-ID")}</td>
+                        <td style={{ padding: "10px", textAlign: "center", color: "#DC2626", fontWeight: "600" }}>Rp {rem.toLocaleString("id-ID")}</td>
+                        <td style={{ padding: "10px", textAlign: "center" }}>
                           <div style={{ fontSize: "0.8rem", color: "#0F172A", fontWeight: "500" }}>{dueDate.toLocaleDateString("id-ID")}</div>
                           {!isPaidOff && (
                             <span style={{ fontSize: "0.7rem", fontWeight: "600", padding: "2px 6px", borderRadius: "4px", display: "inline-block", marginTop: "3px", background: isOverdue ? "#FEE2E2" : isDueSoon ? "#FEF3C7" : "#E0F2FE", color: isOverdue ? "#991B1B" : isDueSoon ? "#B45309" : "#0369A1" }}>
@@ -221,7 +210,7 @@ export default function PiutangPage() {
                             </span>
                           )}
                         </td>
-                        <td style={{ padding: "10px" }}>
+                        <td style={{ padding: "10px", textAlign: "center" }}>
                           <span style={{ padding: "3px 8px", background: isCancelled ? "#F1F5F9" : isPaidOff ? "#D1FAE5" : "#FEE2E2", color: isCancelled ? "#475569" : isPaidOff ? "#065F46" : "#991B1B", borderRadius: "6px", fontSize: "0.75rem", fontWeight: "600" }}>
                             {isCancelled ? "Dibatalkan" : isPaidOff ? "Terbayar" : "Belum Lunas"}
                           </span>
