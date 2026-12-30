@@ -63,6 +63,13 @@ export default function KeuanganPage() {
     .sort((a, b) => new Date(b.date ?? b.created_at ?? 0).getTime() - new Date(a.date ?? a.created_at ?? 0).getTime());
   const totalKasMasukKeseluruhan = pemasukanKas.reduce((sum, finance) => sum + Math.max(0, Number(finance.amount ?? 0)), 0);
 
+  // Total inventory capital is current stock multiplied by each product buy price.
+  const totalModalKeseluruhan = productsList.reduce((sum: number, product: any) => {
+    const stock = Math.max(0, Number(product.stock ?? 0));
+    const buyPrice = Math.max(0, Number(product.buyPrice ?? product.buyprice ?? product.costPrice ?? 0));
+    return sum + stock * buyPrice;
+  }, 0);
+
   // Outstanding Bon is read from the debt ledger, not inferred from sales status.
   const penjualanBonAktif = debtsHistory
     .filter((debt: any) => !["dibatalkan", "cancelled"].includes(String(debt.status ?? "").trim().toLowerCase()))
