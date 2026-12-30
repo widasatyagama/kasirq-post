@@ -385,3 +385,15 @@ input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
+
+
+/* Judul utama pada header setiap modul menggunakan huruf kapital */
+.tw-header-card > strong,
+.tw-header-card > div:first-child,
+.tw-header-card h1,
+.tw-header-card h2,
+.tw-header-card h3,
+.tw-topbar h1,
+.tw-topbar h2 {
+  text-transform: uppercase;
+}
