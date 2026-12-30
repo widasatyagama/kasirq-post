@@ -470,15 +470,25 @@ export default function KasirPage() {
                     <span style={{ fontSize: "0.85rem", color: "#0F172A", display: "block", fontWeight: "600" }}>{item.name}</span>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
                       <span style={{ fontSize: "0.75rem", color: "#475569", fontWeight: "500" }}>Qty: {item.qty} {item.unit || ""}</span>
-                      <select
-                        value={selectedCustomerId ? activeCustomerPriceMode : (item.priceMode || "retail")}
-                        disabled={true}
-                        onChange={(e) => handleItemPriceModeChange(item.skuCode, e.target.value as "retail" | "wholesale")}
-                        style={{ fontSize: "0.75rem", padding: "2px 6px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "4px", color: "#0284C7", fontWeight: "600" }}
+                      <span
+                        aria-label={selectedCustomerId ? (activeCustomerPriceMode === "wholesale" ? "Harga grosir" : "Harga eceran") : ((item.priceMode || "retail") === "wholesale" ? "Harga grosir" : "Harga eceran")}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          padding: "2px 8px",
+                          background: "#E0F2FE",
+                          border: "1px solid #BAE6FD",
+                          borderRadius: "999px",
+                          color: "#0369A1",
+                          fontSize: "0.72rem",
+                          fontWeight: "700",
+                          lineHeight: 1.4,
+                        }}
                       >
-                        <option value="retail">Retail</option>
-                        <option value="wholesale">Grosir</option>
-                      </select>
+                        {selectedCustomerId
+                          ? (activeCustomerPriceMode === "wholesale" ? "Grosir" : "Eceran")
+                          : ((item.priceMode || "retail") === "wholesale" ? "Grosir" : "Eceran")}
+                      </span>
                     </div>
                   </div>
                   <span style={{ fontSize: "0.85rem", fontWeight: "700", color: "#059669" }}>
