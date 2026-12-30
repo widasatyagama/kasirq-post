@@ -56,27 +56,6 @@ export default function KeuanganPage() {
   }, []);
 
   const nonCancelledSales = salesHistory.filter((sale) => !["cancelled", "dibatalkan"].includes(String(sale.status ?? "").trim().toLowerCase()));
-  const debtByInvoice = new Map(debtsHistory.map((debt: any) => [debt.trxid ?? debt.trxId, debt]));
-
-  // Current inventory value is an asset balance, not a historical expense.
-  const totalModalKeseluruhan = productsList.reduce((sum, product) => {
-    return sum + Number(product.buyPrice ?? product.buyprice ?? 0) * Number(product.stock ?? 0);
-  }, 0);
-
-  const isDebtSale = (sale: any) => {
-    const status = String(sale.status ?? "").toLowerCase();
-    return status.includes("bon") || status.includes("piutang") || status.includes("unpaid");
-  };
-  const debtRemaining = (sale: any) => {
-    const debt: any = debtByInvoice.get(sale.id);
-    if (!debt) return Math.max(0, Number(sale.total ?? 0) - Number(sale.pay ?? 0));
-    return Math.max(0, Number(debt.remainingamount ?? debt.remainingAmount ?? 0));
-  };
-  const debtPaid = (sale: any) => {
-    const debt: any = debtByInvoice.get(sale.id);
-    return Math.max(0, Number(debt?.paidamount ?? debt?.paidAmount ?? sale.pay ?? 0));
-  };
-
   // Cash flow is sourced from the finance ledger so initial Bon payments,
   // later installments, and other receipts are included exactly once.
   const pemasukanKas = financesHistory
