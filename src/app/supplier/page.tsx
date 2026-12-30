@@ -151,8 +151,8 @@ export default function SupplierPage() {
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", textAlign: "left" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
-                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Nama Supplier</th>
-                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Alamat / Kontak</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "left", whiteSpace: "nowrap" }}>Nama Supplier</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "left", whiteSpace: "nowrap" }}>Alamat / Kontak</th>
                   <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>No. Telepon</th>
                 </tr>
               </thead>
