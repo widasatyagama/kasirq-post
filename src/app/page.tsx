@@ -183,7 +183,7 @@ export default function DashboardPage() {
       <header className="dashboard-heading">
         <div>
           <div className="dashboard-eyebrow">RINGKASAN OPERASIONAL</div>
-          <h1>Dashboard Toko</h1>
+          <h1>DASHBOARD TOKO</h1>
           <p>Pantau penjualan, persediaan, dan piutang dalam satu tampilan.</p>
         </div>
         <div className="dashboard-clock" aria-label="Waktu Indonesia Barat">
