@@ -283,8 +283,17 @@ export default function BarangPage() {
                   sortedFilteredProducts.map((p, idx) => (
                     <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
                       <td style={{ padding: "10px" }}>
-                        <span style={{ color: "#0284C7", display: "block", fontSize: "0.8rem", fontWeight: "600" }}>{p.skuCode}</span>
-                        <span style={{ color: "#64748B", fontSize: "0.75rem", fontWeight: "500" }}>{p.category || "Umum"}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(p)}
+                          title={`Edit barang SKU ${p.skuCode}`}
+                          style={{ color: "#0284C7", display: "block", fontSize: "0.8rem", fontWeight: "700", background: "transparent", border: 0, padding: 0, cursor: "pointer", textAlign: "left", textDecoration: "underline", textUnderlineOffset: "3px" }}
+                        >{p.skuCode}</button>
+                        <span style={{ color: "#64748B", fontSize: "0.75rem", fontWeight: "500", display: "block", marginTop: "2px" }}>{p.category || "Umum"}</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "7px" }}>
+                          <button type="button" onClick={() => handleOpenEdit(p)} style={{ border: 0, padding: 0, background: "transparent", color: "#0284C7", cursor: "pointer", fontSize: "0.72rem", fontWeight: 700 }}>Edit</button>
+                          <button type="button" onClick={() => handleDelete(p.skuCode)} style={{ border: 0, padding: 0, background: "transparent", color: "#DC2626", cursor: "pointer", fontSize: "0.72rem", fontWeight: 700 }}>Hapus</button>
+                        </div>
                       </td>
                       <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>{p.name}</td>
                       <td style={{ padding: "10px", color: "#475569", fontWeight: "500" }}>{Array.isArray(p.suppliers) && p.suppliers.length ? p.suppliers.map((supplier: any) => supplier.name).join(", ") : "-"}</td>
@@ -293,29 +302,13 @@ export default function BarangPage() {
                       <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {Number(p.retailPrice || p.sellPrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {Number(p.wholesalePrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px 8px", textAlign: "center" }}>
-                        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "6px", flexWrap: "nowrap", whiteSpace: "nowrap" }}>
                         <button
                           type="button"
                           onClick={() => openStockHistory(p)}
-                          style={{ padding: "4px 10px", background: "#0F766E", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
+                          style={{ padding: "4px 12px", background: "#0F766E", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
                         >
                           Stok
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(p)}
-                          style={{ padding: "4px 10px", background: "#0284C7", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(p.skuCode)}
-                          style={{ padding: "4px 10px", background: "#DC2626", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
-                        >
-                          Hapus
-                        </button>
-                        </div>
                       </td>
                     </tr>
                   ))
