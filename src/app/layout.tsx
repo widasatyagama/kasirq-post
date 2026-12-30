@@ -32,7 +32,6 @@ export default function RootLayout({
 }) {
   const [storeName, setStoreName] = useState("KASIRQ STORE");
   const [isOnline, setIsOnline] = useState(true);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [features, setFeatures] = useState<FeatureSettings>(DEFAULT_FEATURES);
   const pathname = usePathname();
 
@@ -55,20 +54,9 @@ export default function RootLayout({
 
     const handleStorage = () => {
       loadSettingsAndFeatures();
-      const sidebarState = localStorage.getItem("tw_sidebar_collapsed");
-      if (sidebarState !== null) {
-        setIsSidebarCollapsed(sidebarState === "true");
-      }
     };
 
-    // Ambil status awal dari localStorage saat pertama render
-    const savedCollapse = localStorage.getItem("tw_sidebar_collapsed");
-    if (savedCollapse !== null) {
-      setIsSidebarCollapsed(savedCollapse === "true");
-    }
-
     window.addEventListener("storage", handleStorage);
-    window.addEventListener("toggleSidebar", handleStorage as EventListener);
     setIsOnline(navigator.onLine);
 
     const handleOnline = () => setIsOnline(true);
@@ -78,7 +66,6 @@ export default function RootLayout({
 
     return () => {
       window.removeEventListener("storage", handleStorage);
-      window.removeEventListener("toggleSidebar", handleStorage as EventListener);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
@@ -90,12 +77,6 @@ export default function RootLayout({
     } finally {
       window.location.href = "/login";
     }
-  };
-
-  const toggleSidebar = (collapse: boolean) => {
-    setIsSidebarCollapsed(collapse);
-    localStorage.setItem("tw_sidebar_collapsed", String(collapse));
-    window.dispatchEvent(new Event("toggleSidebar"));
   };
 
   return (
@@ -117,10 +98,8 @@ export default function RootLayout({
               left: 0,
               height: "100vh",
               zIndex: 1000,
-              transform: isSidebarCollapsed ? "translateX(-260px)" : "translateX(0)",
-              transition: "transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
               backgroundColor: "#090d16",
-              boxShadow: isSidebarCollapsed ? "none" : "4px 0 20px rgba(0,0,0,0.5)",
+              boxShadow: "4px 0 20px rgba(0,0,0,0.5)",
               overflow: "hidden",
             }}
           >
@@ -166,20 +145,6 @@ export default function RootLayout({
                     </span>
                   </Link>
 
-                  <button
-                    onClick={() => toggleSidebar(true)}
-                    title="Tutup Menu"
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      color: "#94a3b8",
-                      fontSize: "1.1rem",
-                      cursor: "pointer",
-                      padding: "4px",
-                    }}
-                  >
-                    ✕
-                  </button>
                 </div>
 
                 <div className="tw-nav-label" style={{ fontSize: "0.65rem", margin: "4px 0" }}>WORKSPACE</div>
@@ -240,45 +205,13 @@ export default function RootLayout({
           <div
             style={{
               flex: 1,
-              marginLeft: isSidebarCollapsed ? "0px" : "260px",
+              marginLeft: "260px",
               minWidth: 0,
               display: "flex",
               flexDirection: "column",
               transition: "margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
             }}
           >
-            {/* Tombol Expand Global */}
-            {isSidebarCollapsed && (
-              <div style={{ padding: "12px 20px 0 20px", display: "flex", alignItems: "center" }}>
-                <button
-                  onClick={() => toggleSidebar(false)}
-                  title="Buka Menu Sidebar"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: "32px",
-                    height: "32px",
-                    borderRadius: "8px",
-                    background: "linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.8) 100%)",
-                    backdropFilter: "blur(10px)",
-                    WebkitBackdropFilter: "blur(10px)",
-                    color: "#38bdf8",
-                    border: "1px solid rgba(56, 189, 248, 0.4)",
-                    cursor: "pointer",
-                    boxShadow: "0 6px 16px rgba(0, 0, 0, 0.15)",
-                    transition: "all 0.2s ease-in-out",
-                    marginRight: "16px",
-                    flexShrink: 0,
-                  }}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="9 18 15 12 9 6"></polyline>
-                  </svg>
-                </button>
-              </div>
-            )}
-
             {children}
           </div>
 
