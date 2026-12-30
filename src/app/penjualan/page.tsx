@@ -166,26 +166,7 @@ export default function PenjualanPage() {
             <strong style={{ color: "#0F172A", fontSize: "0.95rem", fontWeight: "700" }}>PENJUALAN &amp; STATUS NOTA</strong>
           </div>
           <div className="tw-topbar-right" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <span
-              className="tw-live-badge"
-              style={{
-                backgroundColor: isOnline ? "#D1FAE5" : "#FEE2E2",
-                color: isOnline ? "#065F46" : "#991B1B",
-                borderColor: isOnline ? "#A7F3D0" : "#FCA5A5",
-                fontSize: "0.75rem",
-                fontWeight: "600"
-              }}
-            >
-              <span
-                className="tw-status-dot"
-                style={{
-                  backgroundColor: isOnline ? "#059669" : "#DC2626",
-                  boxShadow: isOnline ? "0 0 8px #059669" : "0 0 8px #DC2626",
-                }}
-              />
-              {isOnline ? "ONLINE" : "OFFLINE"}
-            </span>
-          </div>
+</div>
         </div>
       </header>
 
