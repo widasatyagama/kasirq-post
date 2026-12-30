@@ -10,6 +10,12 @@ export default function PelangganPage() {
   const [priceTier, setPriceTier] = useState<"retail" | "wholesale">("retail");
   const [isOnline, setIsOnline] = useState(true);
   const [message, setMessage] = useState("");
+  const [editingCustomer, setEditingCustomer] = useState<any>(null);
+  const [editName, setEditName] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editPriceTier, setEditPriceTier] = useState<"retail" | "wholesale">("retail");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const loadCustomers = async () => {
     try {
@@ -53,6 +59,19 @@ export default function PelangganPage() {
     } catch (error) {
       alert(error instanceof Error ? error.message : "Skema harga gagal diperbarui.");
     }
+  };
+
+  const openCustomerEditor = (customer: any) => {
+    setEditingCustomer(customer); setEditName(customer.name || ""); setEditAddress(customer.address || ""); setEditPhone(customer.phone || ""); setEditPriceTier(customer.price_tier === "wholesale" ? "wholesale" : "retail");
+  };
+
+  const handleEditCustomer = async (e: React.FormEvent) => {
+    e.preventDefault(); if (!editingCustomer || !editName.trim()) return; setSavingEdit(true);
+    try {
+      const response = await fetch("/api/customers/" + encodeURIComponent(editingCustomer.id), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: editName.trim(), address: editAddress.trim(), phone: editPhone.trim(), priceTier: editPriceTier }) });
+      const result = await response.json(); if (!response.ok || !result.success) { alert(result.error || "Gagal memperbarui pelanggan."); return; }
+      const updated = customers.map(customer => customer.id === editingCustomer.id ? result.data : customer); setCustomers(updated); localStorage.setItem("tw_customers", JSON.stringify(updated)); setEditingCustomer(null);
+    } catch { alert("Koneksi gagal. Perubahan pelanggan belum dipastikan tersimpan."); } finally { setSavingEdit(false); }
   };
 
   const handleAddCustomer = async (e: React.FormEvent) => {
@@ -174,7 +193,7 @@ export default function PelangganPage() {
                 ) : (
                   customers.map((c, idx) => (
                     <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
-                      <td style={{ padding: "10px", fontWeight: "600", color: "#0F172A", textAlign: "left" }}>{c.name}</td>
+                      <td style={{ padding: "10px", fontWeight: "600", color: "#0F172A", textAlign: "left" }}><button type="button" onClick={() => openCustomerEditor(c)} title="Klik nama untuk edit pelanggan" style={{ padding: 0, border: 0, background: "transparent", color: "#0F172A", font: "inherit", fontWeight: 600, cursor: "pointer", textAlign: "left" }}>{c.name}</button></td>
                       <td style={{ padding: "10px", color: "#64748B", fontWeight: "500", textAlign: "left" }}>{c.address || "-"}</td>
                       <td style={{ padding: "10px", color: "#0284C7", fontWeight: "600", textAlign: "center" }}>{c.phone || "-"}</td>
                       <td style={{ padding: "10px", textAlign: "center" }}><select value={c.price_tier === "wholesale" ? "wholesale" : "retail"} onChange={e => void updatePriceTier(c, e.target.value as "retail" | "wholesale")} style={{ padding: "6px 8px", border: "1px solid #CBD5E1", borderRadius: 6, color: c.price_tier === "wholesale" ? "#B45309" : "#047857", fontWeight: 600, background: "#fff" }}><option value="retail">Harga Eceran</option><option value="wholesale">Harga Grosir</option></select></td>
@@ -185,6 +204,19 @@ export default function PelangganPage() {
             </table>
           </div>
         </div>
+
+        {editingCustomer && (
+          <div style={{ position: "fixed", inset: 0, zIndex: 3000, background: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+            <form onSubmit={handleEditCustomer} style={{ width: "100%", maxWidth: 440, background: "#fff", borderRadius: 12, padding: 22, display: "flex", flexDirection: "column", gap: 12, boxShadow: "0 12px 36px rgba(0,0,0,.2)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong style={{ color: "#0F172A" }}>Edit Pelanggan</strong><button type="button" onClick={() => setEditingCustomer(null)} style={{ border: 0, background: "transparent", color: "#64748B", fontSize: 20, cursor: "pointer" }}>×</button></div>
+              <label style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>Nama Pelanggan *<input required value={editName} onChange={e => setEditName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 5, padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A" }} /></label>
+              <label style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>Alamat<input value={editAddress} onChange={e => setEditAddress(e.target.value)} style={{ display: "block", width: "100%", marginTop: 5, padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A" }} /></label>
+              <label style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>No. Telepon / WhatsApp<input value={editPhone} onChange={e => setEditPhone(e.target.value)} style={{ display: "block", width: "100%", marginTop: 5, padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A" }} /></label>
+              <label style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>Skema Harga<select value={editPriceTier} onChange={e => setEditPriceTier(e.target.value as "retail" | "wholesale")} style={{ display: "block", width: "100%", marginTop: 5, padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A", background: "#fff" }}><option value="retail">Harga Eceran</option><option value="wholesale">Harga Grosir</option></select></label>
+              <button disabled={savingEdit} type="submit" style={{ padding: 11, border: 0, borderRadius: 7, background: "#059669", color: "#fff", fontWeight: 700, cursor: savingEdit ? "wait" : "pointer" }}>{savingEdit ? "Menyimpan..." : "Simpan Perubahan"}</button>
+            </form>
+          </div>
+        )}
 
       </div>
     </div>
