@@ -167,8 +167,6 @@ export default function DashboardPage() {
     };
   }, [data]);
 
-  const allCoreReady = status.products === "ok" && status.sales === "ok" && status.debts === "ok" && status.finances === "ok";
-  const statusText = (key: EntityKey) => status[key] === "error" ? "Data tidak tersedia" : loading ? "Memuat data…" : "Terhubung ke database";
 
   return (
     <main className="tw-main dashboard-page">
@@ -177,14 +175,6 @@ export default function DashboardPage() {
           <div className="dashboard-eyebrow">RINGKASAN OPERASIONAL</div>
           <h1>Dashboard Toko</h1>
           <p>Pantau penjualan, persediaan, dan piutang dalam satu tampilan.</p>
-        </div>
-        <div className="dashboard-heading-actions">
-          <span className={allCoreReady ? "dashboard-connection is-ok" : "dashboard-connection is-warning"}>
-            <i /> {allCoreReady ? "Data tersinkron" : "Ada data yang perlu diperiksa"}
-          </span>
-          <button type="button" onClick={() => void loadDashboardData()} disabled={loading} className="dashboard-refresh">
-            {loading ? "Memuat…" : "↻ Perbarui"}
-          </button>
         </div>
       </header>
 
@@ -275,12 +265,6 @@ export default function DashboardPage() {
         .dashboard-eyebrow { color:#64748b; font-size:.68rem; font-weight:800; letter-spacing:.13em; margin-bottom:5px; }
         .dashboard-heading h1 { color:#0f172a; font-size:1.35rem; line-height:1.25; font-weight:750; }
         .dashboard-heading p { color:#64748b; font-size:.83rem; margin-top:5px; }
-        .dashboard-heading-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-        .dashboard-connection { display:inline-flex; align-items:center; gap:7px; font-size:.74rem; font-weight:650; }
-        .dashboard-connection i { width:8px; height:8px; border-radius:50%; background:#16a34a; }
-        .dashboard-connection.is-warning i { background:#d97706; }
-        .dashboard-refresh { border:1px solid #cbd5e1; background:#fff; color:#334155; border-radius:8px; padding:8px 12px; font-size:.78rem; font-weight:650; cursor:pointer; }
-        .dashboard-refresh:disabled { opacity:.6; cursor:wait; }
         .dashboard-alert { margin:14px 24px 0; padding:12px 15px; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; color:#9a3412; font-size:.78rem; }
         .dashboard-alert ul { margin:6px 0 5px 18px; }
         .dashboard-alert span { color:#7c2d12; }
