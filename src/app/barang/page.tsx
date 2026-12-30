@@ -226,10 +226,11 @@ export default function BarangPage() {
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
       
-      {/* TOPBAR DENGAN CARD HEADER SOLID ELEGAN */}
+      {/* HEADER MODUL BARANG */}
       <header className="tw-topbar" style={{ background: "transparent", borderBottom: "none", padding: "16px 24px 0 24px" }}>
-        <div className="tw-header-card" style={{ width: "100%", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "10px", padding: "12px 20px", boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div className="tw-topbar-right" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+        <div className="tw-header-card" style={{ width: "100%", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "10px", padding: "12px 20px", boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px" }}>
+          <div style={{ color: "#0F172A", fontSize: "1rem", fontWeight: 700 }}>Manajemen Barang</div>
+          <div className="tw-topbar-right" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "12px", marginLeft: "auto" }}>
             <button
               type="button"
               onClick={handleOpenAdd}
@@ -268,7 +269,7 @@ export default function BarangPage() {
                   <th style={{ padding: "10px", fontWeight: "600" }}>Harga Modal</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Harga Retail (R)</th>
                   <th style={{ padding: "10px", fontWeight: "600" }}>Harga Grosir (G)</th>
-                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Tambahan</th>
+                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600", minWidth: "190px" }}>Pengelolaan</th>
                 </tr>
               </thead>
               <tbody>
@@ -291,7 +292,8 @@ export default function BarangPage() {
                       <td style={{ padding: "10px", color: "#475569", fontWeight: "500" }}>Rp {Number(p.buyPrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {Number(p.retailPrice || p.sellPrice || 0).toLocaleString("id-ID")}</td>
                       <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {Number(p.wholesalePrice || 0).toLocaleString("id-ID")}</td>
-                      <td style={{ padding: "10px", textAlign: "center", display: "flex", justifyContent: "center", gap: "6px", flexWrap: "wrap" }}>
+                      <td style={{ padding: "10px 8px", textAlign: "center" }}>
+                        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "6px", flexWrap: "nowrap", whiteSpace: "nowrap" }}>
                         <button
                           type="button"
                           onClick={() => openStockHistory(p)}
@@ -313,6 +315,7 @@ export default function BarangPage() {
                         >
                           Hapus
                         </button>
+                        </div>
                       </td>
                     </tr>
                   ))
