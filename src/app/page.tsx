@@ -175,6 +175,8 @@ export default function DashboardPage() {
     };
   }, [data]);
 
+  const statusText = (key: EntityKey) =>
+    status[key] === "error" ? "Data tidak tersedia" : loading ? "Memuat data…" : "Terhubung ke database";
 
   return (
     <main className="tw-main dashboard-page">
