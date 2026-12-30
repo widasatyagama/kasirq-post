@@ -262,13 +262,13 @@ export default function BarangPage() {
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", textAlign: "left" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>SKU / Kategori</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Nama Barang</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Supplier</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Stok</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Harga Modal</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Harga Retail (R)</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Harga Grosir (G)</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "left", whiteSpace: "nowrap" }}>SKU / Kategori</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "left", whiteSpace: "nowrap" }}>Nama Barang</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Supplier</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Stok</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Harga Modal</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Harga Retail (R)</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Harga Grosir (G)</th>
 
                 </tr>
               </thead>
@@ -283,12 +283,7 @@ export default function BarangPage() {
                   sortedFilteredProducts.map((p, idx) => (
                     <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
                       <td style={{ padding: "10px" }}>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(p)}
-                          title={`Edit barang SKU ${p.skuCode}`}
-                          style={{ color: "#0284C7", display: "block", fontSize: "0.8rem", fontWeight: "700", background: "transparent", border: 0, padding: 0, cursor: "pointer", textAlign: "left", textDecoration: "underline", textUnderlineOffset: "3px" }}
-                        >{p.skuCode}</button>
+                        <span style={{ color: "#0284C7", display: "block", fontSize: "0.8rem", fontWeight: "700" }}>{p.skuCode}</span>
                         <span style={{ color: "#64748B", fontSize: "0.75rem", fontWeight: "500", display: "block", marginTop: "2px" }}>{p.category || "Umum"}</span>
                         <div style={{ display: "flex", alignItems: "center", gap: "9px", marginTop: "7px", flexWrap: "wrap" }}>
                           <button type="button" onClick={() => handleOpenEdit(p)} style={{ border: 0, padding: 0, background: "transparent", color: "#0284C7", cursor: "pointer", fontSize: "0.72rem", fontWeight: 700 }}>Edit</button>
@@ -297,11 +292,11 @@ export default function BarangPage() {
                         </div>
                       </td>
                       <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>{p.name}</td>
-                      <td style={{ padding: "10px", color: "#475569", fontWeight: "500" }}>{Array.isArray(p.suppliers) && p.suppliers.length ? p.suppliers.map((supplier: any) => supplier.name).join(", ") : "-"}</td>
-                      <td style={{ padding: "10px", color: "#0F172A", fontWeight: "500" }}>{p.stock} {p.unit || "kg"}</td>
-                      <td style={{ padding: "10px", color: "#475569", fontWeight: "500" }}>Rp {Number(p.buyPrice || 0).toLocaleString("id-ID")}</td>
-                      <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {Number(p.retailPrice || p.sellPrice || 0).toLocaleString("id-ID")}</td>
-                      <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {Number(p.wholesalePrice || 0).toLocaleString("id-ID")}</td>
+                      <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", color: "#475569", fontWeight: "500" }}>{Array.isArray(p.suppliers) && p.suppliers.length ? p.suppliers.map((supplier: any) => supplier.name).join(", ") : "-"}</td>
+                      <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", color: "#0F172A", fontWeight: "500" }}>{p.stock} {p.unit || "kg"}</td>
+                      <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", color: "#475569", fontWeight: "500" }}>Rp {Number(p.buyPrice || 0).toLocaleString("id-ID")}</td>
+                      <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", color: "#059669", fontWeight: "600" }}>Rp {Number(p.retailPrice || p.sellPrice || 0).toLocaleString("id-ID")}</td>
+                      <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", color: "#D97706", fontWeight: "600" }}>Rp {Number(p.wholesalePrice || 0).toLocaleString("id-ID")}</td>
                     </tr>
                   ))
                 )}
