@@ -52,6 +52,23 @@ export default function RootLayout({
   useEffect(() => {
     loadSettingsAndFeatures();
 
+    // Prevent mouse-wheel and arrow keys from changing focused numeric fields.
+    const preventNumberScroll = (event: WheelEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLInputElement && target.type === "number" && document.activeElement === target) {
+        event.preventDefault();
+      }
+    };
+    const preventNumberArrowChange = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLInputElement && target.type === "number" &&
+          (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        event.preventDefault();
+      }
+    };
+    document.addEventListener("wheel", preventNumberScroll, { capture: true, passive: false });
+    document.addEventListener("keydown", preventNumberArrowChange, true);
+
     const handleStorage = () => {
       loadSettingsAndFeatures();
     };
@@ -68,6 +85,8 @@ export default function RootLayout({
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
+      document.removeEventListener("wheel", preventNumberScroll, true);
+      document.removeEventListener("keydown", preventNumberArrowChange, true);
     };
   }, []);
 
