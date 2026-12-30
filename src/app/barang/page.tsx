@@ -229,9 +229,6 @@ export default function BarangPage() {
       {/* TOPBAR DENGAN CARD HEADER SOLID ELEGAN */}
       <header className="tw-topbar" style={{ background: "transparent", borderBottom: "none", padding: "16px 24px 0 24px" }}>
         <div className="tw-header-card" style={{ width: "100%", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "10px", padding: "12px 20px", boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div className="tw-breadcrumb">
-            <strong style={{ color: "#0F172A", fontSize: "0.95rem", fontWeight: "700" }}>MANAJEMEN BARANG &amp; KATALOG</strong>
-          </div>
           <div className="tw-topbar-right" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             <button
               type="button"
@@ -250,7 +247,7 @@ export default function BarangPage() {
         <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
           
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-            <span style={{ fontSize: "1rem", color: "#0F172A", fontWeight: "600" }}>Daftar Inventaris Produk [{filteredProducts.length}]</span>
+            <span style={{ fontSize: "1rem", color: "#0F172A", fontWeight: "600" }}>Daftar Inventaris Produk</span>
             <input
               type="text"
               placeholder="Cari nama barang atau SKU..."
