@@ -173,26 +173,20 @@ export default function KeuanganPage() {
             
             {/* Kolom Pemasukan Kas Lunas / Terbayar */}
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              <h4 style={{ fontSize: "0.88rem", color: "#059669", margin: 0, fontWeight: "600" }}>Pemasukan Kas Masuk ({penjualanLunas.length})</h4>
+              <h4 style={{ fontSize: "0.88rem", color: "#059669", margin: 0, fontWeight: "600" }}>Pemasukan Kas Masuk ({pemasukanKas.length})</h4>
               <div style={{ maxHeight: "320px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "8px" }}>
-                {penjualanLunas.length === 0 ? (
-                  <span style={{ fontSize: "0.82rem", color: "#64748B", fontWeight: "500" }}>Belum ada data pemasukan kas lunas.</span>
+                {pemasukanKas.length === 0 ? (
+                  <span style={{ fontSize: "0.82rem", color: "#64748B", fontWeight: "500" }}>Belum ada pencatatan kas masuk.</span>
                 ) : (
-                  penjualanLunas.slice(0, 15).map((s, idx) => {
-                    const statusText = (s.status || "").toLowerCase();
-                    const isBonPaid = statusText.includes("bon") || statusText.includes("piutang");
-                    return (
-                      <div key={`lunas-${idx}`} style={{ padding: "10px", background: "#F8FAFC", borderRadius: "8px", border: "1px solid #E2E8F0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <div>
-                          <strong style={{ fontSize: "0.8rem", color: "#0F172A", display: "block", fontWeight: "600" }}>
-                            {s.id} {isBonPaid ? "(Bon Terbayar/Lunas)" : "(Tunai/Transfer)"}
-                          </strong>
-                          <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: "500" }}>{s.date ? new Date(s.date).toLocaleString("id-ID") : "-"}</span>
-                        </div>
-                        <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#059669" }}>+Rp {Number(s.outstandingAmount ?? s.total ?? 0).toLocaleString("id-ID")}</span>
+                  pemasukanKas.slice(0, 15).map((finance, idx) => (
+                    <div key={finance.id ?? "masuk-" + idx} style={{ padding: "10px", background: "#F8FAFC", borderRadius: "8px", border: "1px solid #E2E8F0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ fontSize: "0.8rem", color: "#0F172A", display: "block", fontWeight: "600" }}>{finance.description || finance.category || "Pemasukan"}</strong>
+                        <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: "500" }}>{finance.date ? new Date(finance.date).toLocaleString("id-ID") : "-"}</span>
                       </div>
-                    );
-                  })
+                      <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#059669", whiteSpace: "nowrap" }}>+Rp {Number(finance.amount ?? 0).toLocaleString("id-ID")}</span>
+                    </div>
+                  ))
                 )}
               </div>
             </div>
@@ -204,13 +198,13 @@ export default function KeuanganPage() {
                 {penjualanBonAktif.length === 0 ? (
                   <span style={{ fontSize: "0.82rem", color: "#64748B", fontWeight: "500" }}>Tidak ada piutang bon aktif saat ini.</span>
                 ) : (
-                  penjualanBonAktif.slice(0, 15).map((s, idx) => (
-                    <div key={`bon-${idx}`} style={{ padding: "10px", background: "#FEF2F2", borderRadius: "8px", display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid #FCA5A5" }}>
-                      <div>
-                        <strong style={{ fontSize: "0.8rem", color: "#991B1B", display: "block", fontWeight: "600" }}>{s.id} (Bon - {s.customerName || "Pelanggan"})</strong>
+                  penjualanBonAktif.slice(0, 15).map((s: any, idx: number) => (
+                    <div key={s.id ?? "bon-" + idx} style={{ padding: "10px", background: "#FEF2F2", borderRadius: "8px", display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid #FCA5A5", gap: 12 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ fontSize: "0.8rem", color: "#991B1B", display: "block", fontWeight: "600" }}>{s.trxLabel} (Bon - {s.customerLabel})</strong>
                         <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: "500" }}>{s.date ? new Date(s.date).toLocaleString("id-ID") : "-"}</span>
                       </div>
-                      <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#DC2626" }}>Rp {(s.total || 0).toLocaleString("id-ID")}</span>
+                      <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#DC2626", whiteSpace: "nowrap" }}>Sisa Rp {s.outstandingAmount.toLocaleString("id-ID")}</span>
                     </div>
                   ))
                 )}
