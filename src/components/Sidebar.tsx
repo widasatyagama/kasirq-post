@@ -203,7 +203,7 @@ export default function Sidebar() {
               background: pathname === "/dashboard" ? "rgba(56, 189, 248, 0.1)" : "transparent",
             }}
           >
-            <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}>📊</span>
+            <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}><ModuleIcon name="dashboard" /></span>
             {!isCollapsed && <span>Dashboard</span>}
           </Link>
           <Link
@@ -221,7 +221,7 @@ export default function Sidebar() {
               background: pathname === "/kasir" ? "rgba(56, 189, 248, 0.1)" : "transparent",
             }}
           >
-            <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}>🛒</span>
+            <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}><ModuleIcon name="pos" /></span>
             {!isCollapsed && <span>Kasir (POS)</span>}
           </Link>
         </div>
@@ -247,7 +247,7 @@ export default function Sidebar() {
                 background: pathname === "/barang" ? "rgba(56, 189, 248, 0.1)" : "transparent",
               }}
             >
-              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}>📦</span>
+              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}><ModuleIcon name="box" /></span>
               {!isCollapsed && <span>Barang</span>}
             </Link>
           )}
@@ -267,7 +267,7 @@ export default function Sidebar() {
                 background: pathname === "/kode-barang" ? "rgba(56, 189, 248, 0.1)" : "transparent",
               }}
             >
-              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}>🏷️</span>
+              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}><ModuleIcon name="tag" /></span>
               {!isCollapsed && <span>Kode Barang (SKU)</span>}
             </Link>
           )}
@@ -287,7 +287,7 @@ export default function Sidebar() {
                 background: pathname === "/pelanggan" ? "rgba(56, 189, 248, 0.1)" : "transparent",
               }}
             >
-              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}>👥</span>
+              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}><ModuleIcon name="users" /></span>
               {!isCollapsed && <span>Pelanggan</span>}
             </Link>
           )}
@@ -307,7 +307,7 @@ export default function Sidebar() {
                 background: pathname === "/supplier" ? "rgba(56, 189, 248, 0.1)" : "transparent",
               }}
             >
-              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}>🏭</span>
+              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}><ModuleIcon name="truck" /></span>
               {!isCollapsed && <span>Supplier</span>}
             </Link>
           )}
@@ -334,7 +334,7 @@ export default function Sidebar() {
                 background: pathname === "/piutang" ? "rgba(56, 189, 248, 0.1)" : "transparent",
               }}
             >
-              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}>📑</span>
+              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}><ModuleIcon name="receipt" /></span>
               {!isCollapsed && <span>Hutang &amp; Piutang</span>}
             </Link>
           )}
@@ -354,7 +354,7 @@ export default function Sidebar() {
                 background: pathname === "/penjualan" ? "rgba(56, 189, 248, 0.1)" : "transparent",
               }}
             >
-              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}>📈</span>
+              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}><ModuleIcon name="chart" /></span>
               {!isCollapsed && <span>Penjualan</span>}
             </Link>
           )}
@@ -374,7 +374,7 @@ export default function Sidebar() {
                 background: pathname === "/keuangan" ? "rgba(56, 189, 248, 0.1)" : "transparent",
               }}
             >
-              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}>💰</span>
+              <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}><ModuleIcon name="wallet" /></span>
               {!isCollapsed && <span>Keuangan</span>}
             </Link>
           )}
@@ -393,7 +393,7 @@ export default function Sidebar() {
               background: pathname === "/pengaturan" ? "rgba(56, 189, 248, 0.1)" : "transparent",
             }}
           >
-            <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}>⚙️</span>
+            <span style={{ fontSize: "1rem", minWidth: "20px", textAlign: "center" }}><ModuleIcon name="settings" /></span>
             {!isCollapsed && <span>Pengaturan</span>}
           </Link>
         </div>
