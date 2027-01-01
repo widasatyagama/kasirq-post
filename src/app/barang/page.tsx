@@ -225,7 +225,7 @@ export default function BarangPage() {
     return (a.name || "").localeCompare(b.name || "", "id", { sensitivity: "base" });
   });
 
-  if (activeSection === "pembelian") return <PembelianPanel />;
+  if (activeSection === "pembelian") return <PembelianPanel onBack={() => setActiveSection("barang")} />;
 
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
