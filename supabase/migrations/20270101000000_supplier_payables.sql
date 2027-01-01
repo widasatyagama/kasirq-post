@@ -8,9 +8,6 @@ alter table public.tw_purchases
 alter table public.tw_purchases drop constraint if exists tw_purchases_payment_method_check;
 alter table public.tw_purchases add constraint tw_purchases_payment_method_check
   check (payment_method in ('TUNAI','TEMPO'));
-alter table public.tw_purchases drop constraint if exists tw_purchases_payment_amounts_check;
-alter table public.tw_purchases add constraint tw_purchases_payment_amounts_check
-  check (paid_amount >= 0 and remaining_amount >= 0 and paid_amount + remaining_amount = total);
 alter table public.tw_purchases drop constraint if exists tw_purchases_tempo_due_date_check;
 alter table public.tw_purchases add constraint tw_purchases_tempo_due_date_check
   check ((payment_method = 'TEMPO' and due_date is not null) or payment_method = 'TUNAI');
@@ -19,6 +16,10 @@ alter table public.tw_purchases add constraint tw_purchases_tempo_due_date_check
 update public.tw_purchases
 set payment_method = 'TUNAI', paid_amount = total, remaining_amount = 0
 where paid_amount = 0 and remaining_amount = 0;
+
+alter table public.tw_purchases drop constraint if exists tw_purchases_payment_amounts_check;
+alter table public.tw_purchases add constraint tw_purchases_payment_amounts_check
+  check (paid_amount >= 0 and remaining_amount >= 0 and paid_amount + remaining_amount = total);
 
 create table if not exists public.tw_supplier_payments (
   id text primary key,
