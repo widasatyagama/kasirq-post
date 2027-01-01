@@ -259,7 +259,7 @@ export default function DashboardPage() {
         .dashboard-alert { margin:14px 24px 0; padding:12px 15px; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; color:#9a3412; font-size:.78rem; }
         .dashboard-alert ul { margin:6px 0 5px 18px; }
         .dashboard-alert span { color:#7c2d12; }
-        .dashboard-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; padding:18px 24px 0; }
+        .dashboard-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; padding:18px 24px 0; }
         .dashboard-metric { min-width:0; padding:17px 18px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; box-shadow:0 2px 8px rgba(15,23,42,.035); display:flex; flex-direction:column; align-items:flex-start; gap:7px; }
         .dashboard-metric-top { display:flex; justify-content:space-between; align-items:center; width:100%; color:#475569; font-size:.76rem; font-weight:700; }
         .dashboard-metric-icon { display:grid; place-items:center; width:27px; height:27px; border-radius:8px; background:#f1f5f9; color:#475569; font-size:1rem; }
