@@ -100,12 +100,11 @@ export default function PenjualanPage() {
   const handleShareWhatsApp = (sale: any) => {
     const isCancelled = sale.paymentMethod === "dibatalkan";
     if (isCancelled) { alert("Transaksi yang sudah dibatalkan tidak dapat dibagikan sebagai nota aktif."); return; }
-    const isTerbayar = false;
     let text = `*STRUK PENJUALAN - ${storeInfo.name.toUpperCase()}*\n`;
     text += `----------------------------------------\n`;
     text += `No. Invoice : ${sale.id}\n`;
     text += `Tanggal     : ${new Date(sale.date).toLocaleString("id-ID")}\n`;
-    text += `Status Nota : ${isBon ? "BON / PIUTANG PELANGGAN" : isTerbayar ? "LUNAS (TERBAYAR)" : "LUNAS (TUNAI/TRANSFER)"}\n`;
+    text += `Status Nota : LUNAS (TUNAI/TRANSFER)\n`;
     if (sale.customerName) {
       text += `Pelanggan   : ${sale.customerName}\n`;
     }
@@ -118,12 +117,8 @@ export default function PenjualanPage() {
 
     text += `----------------------------------------\n`;
     text += `*TOTAL TAGIHAN : Rp ${(sale.total || 0).toLocaleString("id-ID")}*\n`;
-    if (!isBon) {
-      text += `Pembayaran  : Rp ${(sale.pay || (isTerbayar ? sale.total : 0)).toLocaleString("id-ID")}\n`;
-      text += `Keterangan  : Lunas / Terbayar\n`;
-    } else {
-      text += `Keterangan  : Masuk Catatan Piutang Toko\n`;
-    }
+    text += `Pembayaran  : Rp ${(sale.pay || sale.total || 0).toLocaleString("id-ID")}\n`;
+    text += `Keterangan  : Lunas / Terbayar\n`;
     text += `----------------------------------------\n`;
     text += `${storeInfo.footer}\n`;
     text += `Terima kasih telah berbelanja di ${storeInfo.name}!`;
@@ -155,12 +150,6 @@ export default function PenjualanPage() {
             <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Total Penjualan Tunai / Lunas</span>
             <strong style={{ fontSize: "1.4rem", color: "#059669", fontWeight: "700" }}>Rp {totalCashSales.toLocaleString("id-ID")}</strong>
             <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Transaksi Tunai dan Transfer</span>
-          </div>
-
-          <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #DC2626", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
-            <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Total Penjualan Bon / Piutang Aktif</span>
-            <strong style={{ fontSize: "1.4rem", color: "#DC2626", fontWeight: "700" }}>Rp {totalBonSales.toLocaleString("id-ID")}</strong>
-            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Belum dilunasi pelanggan</span>
           </div>
 
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #D97706", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
@@ -240,17 +229,11 @@ export default function PenjualanPage() {
                         </td>
 
                         <td style={{ padding: "10px", verticalAlign: "top", fontSize: "0.82rem" }}>
-                          {isBon ? (
-                            <div style={{ color: "#DC2626", fontWeight: "600" }}>
-                              Sisa Piutang: Rp {Number(sale.remainingAmount ?? sale.total ?? 0).toLocaleString("id-ID")}
-                            </div>
-                          ) : (
-                            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                               <span style={{ color: "#64748B", fontWeight: "500" }}>Bayar: Rp {(sale.pay || (isTerbayar ? sale.total : 0)).toLocaleString("id-ID")}</span>
                               <span style={{ color: "#059669", fontWeight: "500" }}>Kembali: Rp {(sale.change || 0).toLocaleString("id-ID")}</span>
                               <strong style={{ color: "#D97706", fontWeight: "600" }}>Total: Rp {(sale.total || 0).toLocaleString("id-ID")}</strong>
-                            </div>
-                          )}
+                          </div>
                         </td>
 
                         <td style={{ padding: "10px", verticalAlign: "top", textAlign: "right" }}>
