@@ -64,20 +64,6 @@ export default function BarangPage() {
     };
   }, []);
 
-  const handleOpenAdd = () => {
-    setEditData(null);
-    setSkuCode("TW-" + Math.floor(100000 + Math.random() * 900000));
-    setName("");
-    setCategory("Umum");
-    setBuyPrice("");
-    setRetailPrice("");
-    setWholesalePrice("");
-    setStock("");
-    setUnit("kg");
-    setSelectedSupplierId("");
-    setModalOpen(true);
-  };
-
   const handleOpenEdit = (prod: any) => {
     setEditData(prod);
     setSkuCode(prod.skuCode || "");
@@ -86,7 +72,6 @@ export default function BarangPage() {
     setBuyPrice(prod.buyPrice || "");
     setRetailPrice(prod.retailPrice || prod.sellPrice || "");
     setWholesalePrice(prod.wholesalePrice || "");
-    setStock(prod.stock || "");
     setUnit(prod.unit || "kg");
     setSelectedSupplierId(prod.suppliers?.[0]?.id || "");
     setModalOpen(true);
@@ -106,8 +91,6 @@ export default function BarangPage() {
       buyPrice: Number(buyPrice) || 0,
       retailPrice: Number(retailPrice) || 0,
       wholesalePrice: Number(wholesalePrice) || 0,
-      stock: Number(stock) || 0,
-      ...(editData ? { expectedStock: Number(editData.stock ?? 0) } : {}),
       unit: unit.trim() || "kg",
     };
 
@@ -240,13 +223,6 @@ export default function BarangPage() {
           </div>
 
           <div className="tw-topbar-right" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "12px", marginLeft: "auto" }}>
-            <button
-              type="button"
-              onClick={handleOpenAdd}
-              style={{ background: "#059669", color: "#fff", border: "none", padding: "6px 12px", borderRadius: "6px", fontSize: "0.8rem", fontWeight: "600", cursor: "pointer" }}
-            >
-              + Tambah Barang
-            </button>
 </div>
         </div>
       </header>
@@ -369,7 +345,7 @@ export default function BarangPage() {
         <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", backgroundColor: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2000, padding: "16px" }}>
           <div style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", width: "100%", maxWidth: "450px", padding: "24px", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}>
             <span style={{ color: "#0F172A", display: "block", marginBottom: "14px", fontSize: "1.1rem", fontWeight: "600" }}>
-              {editData ? "Edit Data Barang" : "Tambah Barang Baru"}
+              Edit Data Barang
             </span>
 
             <form onSubmit={handleSaveProduct} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -428,26 +404,14 @@ export default function BarangPage() {
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Stok Awal</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={stock}
-                    onChange={(e) => setStock(e.target.value === "" ? "" : Number(e.target.value))}
-                    style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Harga Modal</label>
-                  <input
-                    type="number"
-                    value={buyPrice}
-                    onChange={(e) => setBuyPrice(e.target.value === "" ? "" : Number(e.target.value))}
-                    style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
-                  />
-                </div>
+              <div>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Harga Modal</label>
+                <input
+                  type="number"
+                  value={buyPrice}
+                  onChange={(e) => setBuyPrice(e.target.value === "" ? "" : Number(e.target.value))}
+                  style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
+                />
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
