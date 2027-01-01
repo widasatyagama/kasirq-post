@@ -127,14 +127,32 @@ model Purchase {
   status        String   @default("RECEIVED")
   subtotal      Decimal  @db.Decimal(65, 30)
   total         Decimal  @db.Decimal(65, 30)
+  paymentMethod String   @default("TUNAI") @map("payment_method")
+  dueDate       DateTime? @map("due_date") @db.Date
+  paidAmount    Decimal  @default(0) @map("paid_amount") @db.Decimal(65, 30)
+  remainingAmount Decimal @default(0) @map("remaining_amount") @db.Decimal(65, 30)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   supplier      Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   items         PurchaseItem[]
+  payments      SupplierPayment[]
 
   @@index([createdAt])
   @@index([supplierId])
   @@map("tw_purchases")
+}
+
+model SupplierPayment {
+  id            String   @id
+  purchaseId    String   @map("purchase_id")
+  amount        Decimal  @db.Decimal(65, 30)
+  paymentMethod String   @default("TUNAI") @map("payment_method")
+  paidAt        DateTime @default(now()) @map("paid_at") @db.Timestamptz(6)
+  note          String?
+  purchase      Purchase @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseId])
+  @@map("tw_supplier_payments")
 }
 
 model PurchaseItem {
