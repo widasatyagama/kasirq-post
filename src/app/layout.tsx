@@ -209,9 +209,6 @@ export default function RootLayout({
 
                 <div className="tw-nav-label" style={{ fontSize: "0.65rem", margin: "6px 0 4px 0" }}>TRANSAKSI &amp; SISTEM</div>
                 <nav className="tw-nav" style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                  {features.pembelian !== false && (
-                    <Link href="/piutang" className={`tw-nav-link ${pathname === "/piutang" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="receipt" /></span>Hutang &amp; Piutang</Link>
-                  )}
                   {features.penjualan !== false && (
                     <Link href="/penjualan" className={`tw-nav-link ${pathname === "/penjualan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="chart" /></span>Penjualan</Link>
                   )}
