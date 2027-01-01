@@ -24,15 +24,12 @@ export async function GET() {
     const supabase = getSupabaseClient();
     // Each entity is isolated: a failure in one query must not erase valid data
     // from the other dashboard sections.
-    const [productResult, salesResult, debtResult, financeResult] = await Promise.all([
+    const [productResult, salesResult, financeResult] = await Promise.all([
       readEntity("produk", (from, to) => supabase
         .from("tw_products").select("*").eq("isactive", true)
         .order("updated_at", { ascending: false }).range(from, to)),
       readEntity("penjualan", (from, to) => supabase
         .from("tw_sales_history").select("*")
-        .order("created_at", { ascending: false }).range(from, to)),
-      readEntity("piutang", (from, to) => supabase
-        .from("tw_debts").select("*")
         .order("created_at", { ascending: false }).range(from, to)),
       readEntity("keuangan", (from, to) => supabase
         .from("tw_finances").select("*")
@@ -63,15 +60,6 @@ export async function GET() {
       items: Array.isArray(s.items) ? s.items : [],
     }));
 
-    const debts = debtResult.data.map((d: any) => {
-      const amount = Number(d.amount ?? 0);
-      const paidamount = Number(d.paidamount ?? 0);
-      const remainingamount = d.remainingamount == null
-        ? Math.max(0, amount - paidamount)
-        : Math.max(0, Number(d.remainingamount));
-      return { ...d, amount, paidamount, remainingamount, remainingAmount: remainingamount };
-    });
-
     const finances = financeResult.data.map((f: any) => ({
       ...f,
       amount: Number(f.amount ?? 0),
@@ -82,7 +70,6 @@ export async function GET() {
     const errors = {
       products: productResult.error,
       sales: salesResult.error,
-      debts: debtResult.error,
       finances: financeResult.error,
     };
     const available = Object.values(errors).filter(Boolean).length;
@@ -90,11 +77,10 @@ export async function GET() {
       success: true,
       partial: available > 0,
       errors,
-      data: { products, sales, debts, finances },
+      data: { products, sales, finances },
       entityStatus: {
         products: productResult.error ? "error" : "ok",
         sales: salesResult.error ? "error" : "ok",
-        debts: debtResult.error ? "error" : "ok",
         finances: financeResult.error ? "error" : "ok",
       },
     });
@@ -103,7 +89,7 @@ export async function GET() {
     return NextResponse.json({
       success: false,
       error: "Dashboard gagal terhubung ke database KasirQ.",
-      data: { products: [], sales: [], debts: [], finances: [] },
+      data: { products: [], sales: [], finances: [] },
     }, { status: 500 });
   }
 }
