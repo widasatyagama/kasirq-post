@@ -39,11 +39,16 @@ export async function POST(request: Request) {
       p_payload: {
         invoiceNumber: typeof body.invoiceNumber === "string" ? body.invoiceNumber.trim() : "",
         supplierId: typeof body.supplierId === "string" ? body.supplierId : null,
+        paymentMethod: typeof body.paymentMethod === "string" ? body.paymentMethod : "TUNAI",
+        dueDate: typeof body.dueDate === "string" ? body.dueDate : null,
         items,
       },
     });
     if (error) {
       const message = error.message || "";
+      if (message.includes("DUE_DATE_REQUIRED")) return NextResponse.json({ success: false, error: "Pembelian tempo wajib memiliki tanggal jatuh tempo." }, { status: 400 });
+      if (message.includes("SUPPLIER_REQUIRED_FOR_TEMPO")) return NextResponse.json({ success: false, error: "Pembelian tempo wajib memilih supplier." }, { status: 400 });
+      if (message.includes("INVALID_PAYMENT_METHOD")) return NextResponse.json({ success: false, error: "Metode pembayaran supplier tidak valid." }, { status: 400 });
       if (message.includes("DUPLICATE_INVOICE")) return NextResponse.json({ success: false, error: "Nomor invoice pembelian sudah digunakan." }, { status: 409 });
       if (message.includes("PRODUCT_NOT_FOUND")) return NextResponse.json({ success: false, error: "SKU belum terdaftar atau tidak aktif. Daftarkan SKU terlebih dahulu; stok belum berubah." }, { status: 404 });
       if (message.includes("SUPPLIER_NOT_FOUND")) return NextResponse.json({ success: false, error: "Supplier tidak ditemukan." }, { status: 404 });
