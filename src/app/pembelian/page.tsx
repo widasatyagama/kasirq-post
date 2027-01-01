@@ -213,7 +213,7 @@ export default function PembelianPage() {
         </div>
         {loading ? <p style={{ color: "#64748B" }}>Memuat data...</p> : purchases.length === 0 ? <p style={{ color: "#64748B" }}>Belum ada transaksi pembelian.</p> : (
           <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", minWidth: 620, fontSize: "0.82rem" }}>
-            <thead><tr style={{ background: "#F8FAFC" }}>{["Invoice", "Tanggal", "Supplier", "Item", "Total", "Status", "Aksi"].map(h => <th key={h} style={{ textAlign: "left", padding: 10, borderBottom: "1px solid #E2E8F0" }}>{h}</th>)}</tr></thead>
+            <thead><tr style={{ background: "#F8FAFC" }}>{["Invoice", "Tanggal", "Supplier", "Item", "Total", "Terbayar", "Sisa Hutang", "Jatuh Tempo", "Status", "Aksi"].map(h => <th key={h} style={{ textAlign: "left", padding: 10, borderBottom: "1px solid #E2E8F0" }}>{h}</th>)}</tr></thead>
             <tbody>{purchases.map(p => {
               const status = String(p.status || "").toUpperCase();
               const cancelled = status === "CANCELLED" || status === "DIBATALKAN";
@@ -223,8 +223,22 @@ export default function PembelianPage() {
                 <td style={{ padding: 10, borderBottom: "1px solid #F1F5F9" }}>{p.supplier?.name || "-"}</td>
                 <td style={{ padding: 10, borderBottom: "1px solid #F1F5F9" }}>{Array.isArray(p.items) ? p.items.length : 0}</td>
                 <td style={{ padding: 10, borderBottom: "1px solid #F1F5F9", whiteSpace: "nowrap" }}>{money(Number(p.total || 0))}</td>
-                <td style={{ padding: 10, borderBottom: "1px solid #F1F5F9" }}>{cancelled ? "Dibatalkan" : "Diterima"}</td>
-                <td style={{ padding: 10, borderBottom: "1px solid #F1F5F9" }}>{!cancelled && <button type="button" onClick={() => void cancelPurchase(p)} style={{ padding: "6px 9px", border: "1px solid #FECACA", borderRadius: 6, background: "#FEF2F2", color: "#991B1B" }}>Batalkan</button>}</td>
+                <td style={{ padding: 10, borderBottom: "1px solid #F1F5F9", whiteSpace: "nowrap" }}>{money(Number(p.paid_amount ?? p.total ?? 0))}</td>
+                <td style={{ padding: 10, borderBottom: "1px solid #F1F5F9", whiteSpace: "nowrap", color: Number(p.remaining_amount || 0) > 0 ? "#B45309" : "#059669", fontWeight: 700 }}>{money(Number(p.remaining_amount || 0))}</td>
+                <td style={{ padding: 10, borderBottom: "1px solid #F1F5F9", whiteSpace: "nowrap" }}>{p.due_date ? new Date(p.due_date + "T00:00:00").toLocaleDateString("id-ID") : "-"}</td>
+                <td style={{ padding: 10, borderBottom: "1px solid #F1F5F9" }}>{cancelled ? "Dibatalkan" : Number(p.remaining_amount || 0) > 0 ? "Hutang / Belum Lunas" : "Lunas"}</td>
+                <td style={{ padding: 10, borderBottom: "1px solid #F1F5F9" }}>
+                  {!cancelled && Number(p.remaining_amount || 0) > 0 && <button type="button" onClick={() => {
+                    const raw = window.prompt("Nominal pembayaran supplier. Sisa hutang: " + money(Number(p.remaining_amount)));
+                    if (raw === null) return;
+                    const amount = Number(raw);
+                    if (!Number.isFinite(amount) || amount <= 0 || amount > Number(p.remaining_amount)) { setError("Nominal pembayaran harus lebih dari 0 dan tidak melebihi sisa hutang."); return; }
+                    void fetch("/api/purchases/" + encodeURIComponent(p.id) + "/payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, paymentMethod: "TUNAI" }) })
+                      .then(async response => { const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.error || "Pembayaran gagal."); setMessage("Pembayaran supplier berhasil dicatat."); await loadData(); })
+                      .catch(error => setError(error instanceof Error ? error.message : "Pembayaran gagal."));
+                  }} style={{ padding: "6px 9px", border: 0, borderRadius: 6, background: "#059669", color: "#fff" }}>Catat Pembayaran</button>}
+                  {!cancelled && <button type="button" onClick={() => void cancelPurchase(p)} style={{ marginLeft: 5, padding: "6px 9px", border: "1px solid #FECACA", borderRadius: 6, background: "#FEF2F2", color: "#991B1B" }}>Batalkan</button>}
+                </td>
               </tr>;
             })}</tbody>
           </table></div>
