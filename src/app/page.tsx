@@ -6,24 +6,19 @@ import Link from "next/link";
 type DashboardData = {
   products: any[];
   sales: any[];
-  debts: any[];
   finances: any[];
 };
 type EntityKey = keyof DashboardData;
 type EntityStatus = Record<EntityKey, "loading" | "ok" | "error">;
 
-const emptyData: DashboardData = { products: [], sales: [], debts: [], finances: [] };
-const emptyStatus: EntityStatus = { products: "loading", sales: "loading", debts: "loading", finances: "loading" };
+const emptyData: DashboardData = { products: [], sales: [], finances: [] };
+const emptyStatus: EntityStatus = { products: "loading", sales: "loading", finances: "loading" };
 const money = (value: number) => `Rp ${Math.round(Number.isFinite(value) ? value : 0).toLocaleString("id-ID")}`;
 const finite = (value: unknown) => {
   const number = Number(value ?? 0);
   return Number.isFinite(number) ? number : 0;
 };
 const cancelled = (sale: any) => ["cancelled", "dibatalkan"].includes(String(sale.status ?? "").trim().toLowerCase());
-const isDebtSale = (sale: any) => {
-  const value = `${sale.status ?? ""} ${sale.paymentMethod ?? sale.paymentmethod ?? ""}`.toLowerCase();
-  return value.includes("bon") || value.includes("piutang") || value.includes("unpaid");
-};
 const validDate = (value: unknown) => {
   if (!value) return null;
   const date = new Date(String(value));
@@ -57,13 +52,11 @@ export default function DashboardPage() {
       const nextData: DashboardData = {
         products: Array.isArray(result.data?.products) ? result.data.products : [],
         sales: Array.isArray(result.data?.sales) ? result.data.sales : [],
-        debts: Array.isArray(result.data?.debts) ? result.data.debts : [],
         finances: Array.isArray(result.data?.finances) ? result.data.finances : [],
       };
       const nextStatus: EntityStatus = {
         products: result.entityStatus?.products === "error" ? "error" : "ok",
         sales: result.entityStatus?.sales === "error" ? "error" : "ok",
-        debts: result.entityStatus?.debts === "error" ? "error" : "ok",
         finances: result.entityStatus?.finances === "error" ? "error" : "ok",
       };
       setData(nextData);
@@ -76,14 +69,13 @@ export default function DashboardPage() {
       try {
         if (nextStatus.products === "ok") localStorage.setItem("tw_products", JSON.stringify(nextData.products));
         if (nextStatus.sales === "ok") localStorage.setItem("tw_sales_history", JSON.stringify(nextData.sales));
-        if (nextStatus.debts === "ok") localStorage.setItem("kasirq_piutang", JSON.stringify(nextData.debts));
       } catch (storageError) {
         console.warn("Cache Dashboard tidak dapat diperbarui.", storageError);
       }
     } catch (error) {
       console.error("Dashboard data unavailable:", error);
       setErrors({ connection: error instanceof Error ? error.message : "Koneksi Dashboard tidak tersedia." });
-      setStatus({ products: "error", sales: "error", debts: "error", finances: "error" });
+      setStatus({ products: "error", sales: "error", finances: "error" });
       setData(emptyData);
     } finally {
       setLoading(false);
@@ -111,13 +103,6 @@ export default function DashboardPage() {
 
   const metrics = useMemo(() => {
     const activeSales = data.sales.filter((sale) => !cancelled(sale));
-    const debtByInvoice = new Map<string, any>(data.debts.map((debt: any) => [String(debt.trxid ?? debt.trxId ?? ""), debt] as const));
-    const outstanding = data.debts.reduce((sum, debt: any) => {
-      const debtStatus = String(debt.status ?? "").trim().toLowerCase();
-      if (debtStatus === "dibatalkan") return sum;
-      return sum + Math.max(0, finite(debt.remainingamount ?? debt.remainingAmount ?? (finite(debt.amount) - finite(debt.paidamount))));
-    }, 0);
-
     // Keep the profit formula consistent with the Keuangan module:
     // non-cancelled sales - HPP - operational outflows. Purchase and sale
     // cancellation entries are excluded from operating outflows there too.
@@ -153,12 +138,8 @@ export default function DashboardPage() {
       })
       .slice(0, 6)
       .map((sale: any) => {
-        const debt = debtByInvoice.get(String(sale.id ?? ""));
-        const debtRemaining = finite((debt as any)?.remainingamount ?? (debt as any)?.remainingAmount);
         const method = String(sale.paymentMethod ?? sale.paymentmethod ?? sale.status ?? "Tunai").toLowerCase();
-        const isBon = isDebtSale(sale);
         const paymentLabel = cancelled(sale) ? "Dibatalkan"
-          : isBon ? (debt && debtRemaining <= 0 ? "Lunas" : "Piutang")
           : method.includes("transfer") ? "Transfer" : "Tunai";
         return { ...sale, paymentLabel };
       });
@@ -167,7 +148,6 @@ export default function DashboardPage() {
       activeSales,
       revenue,
       profit: revenue - hpp - operationalOutflow,
-      outstanding,
       lowStock,
       outOfStock: lowStock.filter((product: any) => finite(product.stock) <= 0).length,
       nearStock: lowStock.filter((product: any) => finite(product.stock) > 0).length,
@@ -184,7 +164,7 @@ export default function DashboardPage() {
         <div>
           <div className="dashboard-eyebrow">RINGKASAN OPERASIONAL</div>
           <h1>DASHBOARD TOKO</h1>
-          <p>Pantau penjualan, persediaan, dan piutang dalam satu tampilan.</p>
+          <p>Pantau penjualan dan persediaan dalam satu tampilan.</p>
         </div>
         <div className="dashboard-clock" aria-label="Waktu Indonesia Barat">
           <strong>{jakartaNow ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "2-digit", month: "long", year: "numeric" }).format(jakartaNow) : "Memuat tanggal…"}</strong>
@@ -210,12 +190,6 @@ export default function DashboardPage() {
           <div className="dashboard-metric-top"><span>Estimasi Keuntungan</span><span className="dashboard-metric-icon" aria-label="Ikon estimasi keuntungan"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7h18M5 7l2 12h10l2-12"/><path d="M9 11h6M10 15h4"/><path d="M12 3v4"/></svg></span></div>
           <strong>{status.sales === "ok" && status.products === "ok" && status.finances === "ok" ? money(metrics.profit) : "—"}</strong>
           <small>{status.sales === "ok" && status.products === "ok" && status.finances === "ok" ? "Omzet − HPP − pengeluaran operasional" : "Menunggu data penjualan, produk, dan keuangan"}</small>
-        </article>
-        <article className="dashboard-metric metric-debt">
-          <div className="dashboard-metric-top"><span>Piutang Belum Lunas</span><span className="dashboard-metric-icon" aria-label="Ikon piutang belum lunas"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h3"/><circle cx="15.5" cy="15.5" r="3.5"/><path d="M15.5 13.5v2l1.3.8"/></svg></span></div>
-          <strong>{status.debts === "ok" ? money(metrics.outstanding) : "—"}</strong>
-          <small>{status.debts === "ok" ? "Sisa tagihan pelanggan" : statusText("debts")}</small>
-          <Link href="/piutang">Buka data piutang →</Link>
         </article>
         <article className="dashboard-metric metric-products">
           <div className="dashboard-metric-top"><span>Produk Aktif</span><span className="dashboard-metric-icon" aria-label="Ikon produk aktif"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 8 9 5 9-5M3 8v9l9 5 9-5V8M12 13v9"/></svg></span></div>
@@ -293,7 +267,7 @@ export default function DashboardPage() {
         .dashboard-metric small { min-height:30px; color:#64748b; font-size:.7rem; line-height:1.45; }
         .dashboard-metric a,.dashboard-text-link { color:#0369a1; font-size:.73rem; font-weight:700; text-decoration:none; }
         .dashboard-metric a:hover,.dashboard-text-link:hover { text-decoration:underline; }
-        .metric-revenue { border-top:3px solid #0d9488; }.metric-profit { border-top:3px solid #0284c7; }.metric-debt { border-top:3px solid #d97706; }.metric-products { border-top:3px solid #7c3aed; }
+        .metric-revenue { border-top:3px solid #0d9488; }.metric-profit { border-top:3px solid #0284c7; }.metric-products { border-top:3px solid #7c3aed; }
         .dashboard-lower-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; padding:18px 24px 0; align-items:start; }
         .dashboard-panel { min-width:0; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:17px; box-shadow:0 2px 8px rgba(15,23,42,.035); }
         .dashboard-panel-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px; }
