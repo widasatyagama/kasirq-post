@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Product = { skuCode: string; name: string; stock: number; unit: string; buyPrice: number; category?: string };
 type Supplier = { id: string; name: string };
-type Purchase = { id: string; invoice_number?: string; invoiceNumber?: string; total?: number; status?: string; created_at?: string; supplier?: { name?: string } | null; items?: any[] };
+type Purchase = { id: string; invoice_number?: string; invoiceNumber?: string; total?: number; paid_amount?: number; remaining_amount?: number; payment_method?: string; due_date?: string | null; status?: string; created_at?: string; supplier?: { name?: string } | null; items?: any[] };
 type DraftItem = { skuCode: string; quantity: string; unitCost: string };
 
 const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value || 0);
@@ -15,6 +15,9 @@ export default function PembelianPage() {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [supplierId, setSupplierId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"TUNAI" | "TEMPO">("TUNAI");
+  const [dueDate, setDueDate] = useState("");
+  const [paymentDrafts, setPaymentDrafts] = useState<Record<string, { amount: string; method: "TUNAI" | "TRANSFER" }>>({});
   const [linkedSkuCodes, setLinkedSkuCodes] = useState<string[]>([]);
   const [supplierLinksLoaded, setSupplierLinksLoaded] = useState(false);
   const [draft, setDraft] = useState<DraftItem[]>([{ skuCode: "", quantity: "1", unitCost: "" }]);
@@ -75,6 +78,7 @@ export default function PembelianPage() {
     event.preventDefault();
     setMessage("");
     setError("");
+    if (paymentMethod === "TEMPO" && (!supplierId || !dueDate)) { setError("Pembelian tempo wajib memilih supplier dan tanggal jatuh tempo."); return; }
     if (!draft.length || draft.some(item => !item.skuCode || !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0 || (item.unitCost.trim() !== "" && (!Number.isFinite(Number(item.unitCost)) || Number(item.unitCost) < 0)))) {
       setError("Pilih SKU dan isi jumlah serta harga modal yang valid pada setiap baris.");
       return;
@@ -92,6 +96,8 @@ export default function PembelianPage() {
         body: JSON.stringify({
           invoiceNumber: invoiceNumber.trim(),
           supplierId: supplierId || null,
+          paymentMethod,
+          dueDate: paymentMethod === "TEMPO" ? dueDate : null,
           items: draft.map(item => ({
             skuCode: item.skuCode,
             quantity: Number(item.quantity),
@@ -104,6 +110,8 @@ export default function PembelianPage() {
       setMessage("Pembelian berhasil disimpan. Stok dan catatan keuangan telah diperbarui.");
       setInvoiceNumber("");
       setSupplierId("");
+      setPaymentMethod("TUNAI");
+      setDueDate("");
       setDraft([{ skuCode: "", quantity: "1", unitCost: "" }]);
       await loadData();
     } catch (e) {
@@ -154,6 +162,17 @@ export default function PembelianPage() {
         </div>
         {supplierId && supplierLinksLoaded && linkedSkuCodes.length === 0 && <p style={{ margin: 0, color: "#B45309", fontSize: "0.82rem" }}>Supplier ini belum dihubungkan dengan SKU. Atur hubungan barang melalui modul Supplier sebelum mencatat pembelian untuk supplier ini.</p>}
 
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: "0.82rem", color: "#334155" }}>Cara pembayaran supplier
+            <select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as "TUNAI" | "TEMPO")} style={{ padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, background: "#fff", color: "#0F172A" }}>
+              <option value="TUNAI">Tunai / langsung lunas</option><option value="TEMPO">Tempo / hutang supplier</option>
+            </select>
+          </label>
+          {paymentMethod === "TEMPO" && <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: "0.82rem", color: "#334155" }}>Tanggal jatuh tempo
+            <input type="date" required value={dueDate} onChange={e => setDueDate(e.target.value)} style={{ padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A" }} />
+          </label>}
+        </div>
+        {paymentMethod === "TEMPO" && <p style={{ margin: 0, color: "#92400E", fontSize: "0.8rem" }}>Pembelian dicatat sebagai hutang supplier. Saldo hutang akan berkurang setiap kali pembayaran dicatat.</p>}
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 650, fontSize: "0.82rem" }}>
             <thead><tr style={{ background: "#F8FAFC", color: "#334155" }}>
