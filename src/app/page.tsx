@@ -123,7 +123,7 @@ export default function DashboardPage() {
       const type = String(finance.type ?? "").toLowerCase();
       const category = String(finance.category ?? "").toLowerCase();
       const isOutflow = type === "keluar" || type === "pengeluaran";
-      return isOutflow && category !== "pembelian" && category !== "pembatalan penjualan"
+      return isOutflow && category !== "pembelian" && category !== "pembatalan penjualan" && category !== "pembayaran hutang supplier" && category !== "pengembalian pembelian"
         ? sum + finite(finance.amount) : sum;
     }, 0);
     const revenue = activeSales.reduce((sum, sale: any) => sum + finite(sale.total), 0);
