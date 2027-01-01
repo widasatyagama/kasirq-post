@@ -344,6 +344,16 @@ export default function KasirPage() {
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
+        // The server may confirm that the sale row was already committed while
+        // detecting a missing dependent ledger. Clear the cart to prevent a
+        // second checkout; show the invoice so the record can be reconciled.
+        if (result.transactionSaved) {
+          setCart([]);
+          setPayAmount("");
+          setCustomerName("");
+          setSelectedCustomerId("");
+          setMessage(`⚠️ ${result.error || "Transaksi tersimpan tetapi pencatatan turunannya perlu diperiksa."} Invoice: ${result.invoiceNo || transactionId}`);
+        }
         alert(result.error || "Transaksi gagal disimpan.");
         return;
       }
