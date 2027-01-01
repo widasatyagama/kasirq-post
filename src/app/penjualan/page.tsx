@@ -18,23 +18,17 @@ export default function PenjualanPage() {
 
   const loadData = async () => {
     try {
-      const [salesResponse, debtsResponse] = await Promise.all([
-        fetch("/api/sales", { cache: "no-store" }),
-        fetch("/api/debts", { cache: "no-store" }),
-      ]);
+      const salesResponse = await fetch("/api/sales", { cache: "no-store" });
       const salesResult = await salesResponse.json();
-      const debtsResult = await debtsResponse.json();
-      if (!salesResponse.ok || !salesResult.success || !debtsResponse.ok || !debtsResult.success) throw new Error("Gagal memuat penjualan.");
+      if (!salesResponse.ok || !salesResult.success) throw new Error("Gagal memuat penjualan.");
       const salesData = (salesResult.data || []).map((s: any) => ({
         ...s,
         total: Number(s.total ?? s.totalAmount ?? 0),
         customer_name: s.customerName,
         payment_method: s.paymentMethod,
       }));
-      const debtData = debtsResult.data || [];
-      processAndSetSales(salesData, debtData);
+      processAndSetSales(salesData);
       localStorage.setItem("tw_sales_history", JSON.stringify(salesData));
-      localStorage.setItem("kasirq_piutang", JSON.stringify(debtData));
     } catch {
       fallbackLoadLocal();
     }
@@ -53,38 +47,24 @@ export default function PenjualanPage() {
     }
   };
 
-  const processAndSetSales = (parsedSales: any[], parsedDebts: any[]) => {
-    const normalized = parsedSales.map((s: any) => {
-      const statusText = (s.status || "").toLowerCase();
+  const processAndSetSales = (parsedSales: any[]) => {
+    const normalized = parsedSales.map((sale: any) => {
+      const statusText = String(sale.status || "").toLowerCase();
       const isCancelled = statusText === "cancelled" || statusText === "dibatalkan";
-      const isBon = statusText.includes("bon") || statusText.includes("piutang") || statusText.includes("unpaid");
-      const isTransfer = statusText.includes("transfer");
-
-      // Match by invoice/transaction ID, never by customer name.
-      const matchingDebt = parsedDebts.find((d: any) => d.trxid === s.id || d.trxId === s.id);
-      const total = Number(s.total ?? 0);
-      const paid = Number(matchingDebt?.paidamount ?? matchingDebt?.paidAmount ?? s.pay ?? 0);
-      const remaining = Number(matchingDebt?.remainingamount ?? matchingDebt?.remainingAmount ?? Math.max(0, total - paid));
-      const isPaidOff = isBon && (matchingDebt?.status === "Terbayar" || matchingDebt?.status === "Lunas" || remaining <= 0);
-
-      let resolvedMethod = "tunai";
-      if (isCancelled) resolvedMethod = "dibatalkan";
-      else if (isBon) resolvedMethod = isPaidOff ? "terbayar" : "bon";
-      else if (isTransfer) resolvedMethod = "transfer";
-
-      return { ...s, paymentMethod: resolvedMethod, paidAmount: paid, remainingAmount: remaining };
+      const methodText = String(sale.paymentMethod ?? sale.payment_method ?? statusText).toLowerCase();
+      const isTransfer = methodText.includes("transfer");
+      const resolvedMethod = isCancelled ? "dibatalkan" : isTransfer ? "transfer" : "tunai";
+      return { ...sale, paymentMethod: resolvedMethod, paidAmount: Number(sale.pay ?? sale.payAmount ?? sale.total ?? 0), remainingAmount: 0 };
     });
     setSales(normalized);
   };
 
   const fallbackLoadLocal = () => {
     const savedSales = localStorage.getItem("tw_sales_history");
-    const savedDebts = localStorage.getItem("kasirq_piutang");
     if (savedSales) {
       try {
         const parsedSales = JSON.parse(savedSales);
-        const parsedDebts = savedDebts ? JSON.parse(savedDebts) : [];
-        processAndSetSales(parsedSales, parsedDebts);
+        processAndSetSales(parsedSales);
       } catch (e) {
         setSales([]);
       }
@@ -112,9 +92,6 @@ export default function PenjualanPage() {
     .filter((s) => s.paymentMethod === "tunai" || s.paymentMethod === "transfer" || s.paymentMethod === "terbayar")
     .reduce((sum, s) => sum + (s.total || 0), 0);
 
-  const totalBonSales = sales
-    .filter((s) => s.paymentMethod === "bon")
-    .reduce((sum, s) => sum + Number(s.remainingAmount ?? s.total ?? 0), 0);
   const totalSalesAmount = sales
     .filter((s) => s.paymentMethod !== "dibatalkan")
     .reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
@@ -123,8 +100,7 @@ export default function PenjualanPage() {
   const handleShareWhatsApp = (sale: any) => {
     const isCancelled = sale.paymentMethod === "dibatalkan";
     if (isCancelled) { alert("Transaksi yang sudah dibatalkan tidak dapat dibagikan sebagai nota aktif."); return; }
-    const isBon = sale.paymentMethod === "bon";
-    const isTerbayar = sale.paymentMethod === "terbayar";
+    const isTerbayar = false;
     let text = `*STRUK PENJUALAN - ${storeInfo.name.toUpperCase()}*\n`;
     text += `----------------------------------------\n`;
     text += `No. Invoice : ${sale.id}\n`;
@@ -172,13 +148,13 @@ export default function PenjualanPage() {
 
       <div className="tw-content" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "20px" }}>
         
-        {/* KARTU REKAPITULASI TUNAI VS BON */}
+        {/* KARTU REKAPITULASI PENJUALAN */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "16px" }}>
           
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #059669", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
             <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Total Penjualan Tunai / Lunas</span>
             <strong style={{ fontSize: "1.4rem", color: "#059669", fontWeight: "700" }}>Rp {totalCashSales.toLocaleString("id-ID")}</strong>
-            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Termasuk kas masuk &amp; bon terbayar</span>
+            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Transaksi Tunai dan Transfer</span>
           </div>
 
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #DC2626", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
@@ -221,7 +197,6 @@ export default function PenjualanPage() {
                   </tr>
                 ) : (
                   sales.map((sale, idx) => {
-                    const isBon = sale.paymentMethod === "bon";
                     const isTerbayar = sale.paymentMethod === "terbayar";
                     const isTransfer = sale.paymentMethod === "transfer";
                     const isCancelled = sale.paymentMethod === "dibatalkan";
@@ -250,12 +225,12 @@ export default function PenjualanPage() {
                             borderRadius: "6px", 
                             fontSize: "0.75rem", 
                             fontWeight: "600",
-                            background: isCancelled ? "#F1F5F9" : isBon ? "#FEE2E2" : isTerbayar ? "#D1FAE5" : isTransfer ? "#E0F2FE" : "#D1FAE5", 
-                            color: isCancelled ? "#475569" : isBon ? "#991B1B" : isTerbayar ? "#065F46" : isTransfer ? "#0369A1" : "#065F46",
-                            border: isCancelled ? "1px solid #CBD5E1" : isBon ? "1px solid #FCA5A5" : isTerbayar ? "1px solid #A7F3D0" : isTransfer ? "1px solid #BAE6FD" : "1px solid #A7F3D0",
+                            background: isCancelled ? "#F1F5F9" : isTransfer ? "#E0F2FE" : "#D1FAE5", 
+                            color: isCancelled ? "#475569" : isTransfer ? "#0369A1" : "#065F46",
+                            border: isCancelled ? "1px solid #CBD5E1" : isTransfer ? "1px solid #BAE6FD" : "1px solid #A7F3D0",
                             display: "inline-block"
                           }}>
-                            {isCancelled ? "NOTA: DIBATALKAN" : isBon ? "NOTA: BON / PIUTANG" : isTerbayar ? "NOTA: TERBAYAR (LUNAS)" : isTransfer ? "NOTA: TRANSFER" : "NOTA: TUNAI"}
+                            {isCancelled ? "NOTA: DIBATALKAN" : isTransfer ? "NOTA: TRANSFER" : "NOTA: TUNAI"}
                           </span>
                           {sale.customerName && (
                             <div style={{ fontSize: "0.75rem", color: "#0284C7", marginTop: "6px", fontWeight: "600" }}>
@@ -334,10 +309,10 @@ export default function PenjualanPage() {
                   borderRadius: "6px", 
                   fontSize: "0.75rem", 
                   fontWeight: "600", 
-                  background: selectedSale.paymentMethod === "dibatalkan" ? "#F1F5F9" : selectedSale.paymentMethod === "bon" ? "#FEE2E2" : "#D1FAE5", 
-                  color: selectedSale.paymentMethod === "dibatalkan" ? "#475569" : selectedSale.paymentMethod === "bon" ? "#991B1B" : "#065F46" 
+                  background: selectedSale.paymentMethod === "dibatalkan" ? "#F1F5F9" : "#D1FAE5", 
+                  color: selectedSale.paymentMethod === "dibatalkan" ? "#475569" : "#065F46" 
                 }}>
-                  {selectedSale.paymentMethod === "dibatalkan" ? "STATUS: DIBATALKAN" : selectedSale.paymentMethod === "bon" ? "STATUS: BON / PIUTANG" : "STATUS: LUNAS / TERBAYAR"}
+                  {selectedSale.paymentMethod === "dibatalkan" ? "STATUS: DIBATALKAN" : "STATUS: LUNAS / TERBAYAR"}
                 </span>
               </div>
               {selectedSale.customerName && (
@@ -367,7 +342,7 @@ export default function PenjualanPage() {
                 <span style={{ color: "#0F172A" }}>TOTAL BELANJA:</span>
                 <span style={{ color: "#D97706", fontSize: "1.05rem", fontWeight: "700" }}>Rp {(selectedSale.total || 0).toLocaleString("id-ID")}</span>
               </div>
-              {selectedSale.paymentMethod !== "bon" ? (
+              {true ? (
                 <>
                   <div style={{ display: "flex", justifyContent: "space-between", color: "#475569", fontWeight: "500", fontSize: "0.8rem" }}>
                     <span>Bayar:</span>
@@ -378,11 +353,7 @@ export default function PenjualanPage() {
                     <span>Rp {(selectedSale.change || 0).toLocaleString("id-ID")}</span>
                   </div>
                 </>
-              ) : (
-                <div style={{ textAlign: "center", color: "#DC2626", fontSize: "0.78rem", fontWeight: "600", marginTop: "2px" }}>
-                  * TRANSAKSI MASUK KE MODUL PIUTANG PELANGGAN
-                </div>
-              )}
+              ) : null}
             </div>
 
             <div style={{ textAlign: "center", borderTop: "2px dashed #CBD5E1", paddingTop: "10px" }}>
