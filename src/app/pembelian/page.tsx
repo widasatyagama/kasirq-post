@@ -17,7 +17,6 @@ export default function PembelianPage() {
   const [supplierId, setSupplierId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"TUNAI" | "TEMPO">("TUNAI");
   const [dueDate, setDueDate] = useState("");
-  const [paymentDrafts, setPaymentDrafts] = useState<Record<string, { amount: string; method: "TUNAI" | "TRANSFER" }>>({});
   const [linkedSkuCodes, setLinkedSkuCodes] = useState<string[]>([]);
   const [supplierLinksLoaded, setSupplierLinksLoaded] = useState(false);
   const [draft, setDraft] = useState<DraftItem[]>([{ skuCode: "", quantity: "1", unitCost: "" }]);
