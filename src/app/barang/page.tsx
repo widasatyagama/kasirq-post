@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { PembelianPanel } from "./pembelian-panel";
 
 export default function BarangPage() {
-  const [activeSection, setActiveSection] = useState<"barang" | "pembelian">("barang");
   const [products, setProducts] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
@@ -208,7 +207,7 @@ export default function BarangPage() {
     return (a.name || "").localeCompare(b.name || "", "id", { sensitivity: "base" });
   });
 
-  if (activeSection === "pembelian") return <PembelianPanel onBack={() => setActiveSection("barang")} />;
+  return <PembelianPanel onBack={() => {}} />;
 
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
@@ -216,11 +215,6 @@ export default function BarangPage() {
       {/* HEADER MODUL BARANG */}
       <header className="tw-topbar" style={{ background: "transparent", borderBottom: "none", padding: "16px 24px 0 24px" }}>
         <div className="tw-header-card" style={{ width: "100%", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "10px", padding: "12px 20px", boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px" }}>
-          <div style={{ color: "#0F172A", fontSize: "1rem", fontWeight: 700 }}>Manajemen Barang</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <button type="button" onClick={() => setActiveSection("barang")} style={{ padding: "7px 12px", borderRadius: 6, border: "1px solid #0F766E", background: "#ECFDF5", color: "#0F766E", fontWeight: 600, cursor: "pointer" }}>Barang</button>
-            <button type="button" onClick={() => setActiveSection("pembelian")} style={{ padding: "7px 12px", borderRadius: 6, border: "1px solid #CBD5E1", background: "#fff", color: "#334155", fontWeight: 600, cursor: "pointer" }}>Pembelian</button>
-          </div>
 
           <div className="tw-topbar-right" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "12px", marginLeft: "auto" }}>
 </div>
