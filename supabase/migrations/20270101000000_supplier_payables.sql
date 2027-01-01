@@ -135,7 +135,7 @@ end;
 $function$;
 
 create or replace function public.kasirq_cancel_purchase(p_purchase_id text)
-returns jsonb language plpgsql security definer set search_path to 'public' as $function$
+returns jsonb language plpgsql set search_path to 'public' as $function$
 declare
   v_purchase public.tw_purchases%rowtype;
   v_item public.tw_purchase_items%rowtype;
