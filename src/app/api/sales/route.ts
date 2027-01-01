@@ -121,6 +121,61 @@ export async function POST(request: Request) {
       throw error;
     }
 
+    // Verify the persisted records for payment methods with dependent ledgers.
+    // The RPC is transactional; these reads ensure the API never reports a completed
+    // Bon/Transfer checkout when its expected ledger rows are absent.
+    if (!data || typeof data !== "object" || data.invoiceNo !== invoiceNo) {
+      console.error("POST /api/sales RPC returned an invalid result", { invoiceNo, data });
+      return NextResponse.json({ success: false, error: "Database tidak mengonfirmasi hasil transaksi. Periksa riwayat sebelum mencoba kembali.", transactionSaved: true, invoiceNo }, { status: 500 });
+    }
+
+    const { data: savedSale, error: savedSaleError } = await supabase
+      .from("tw_sales_history")
+      .select("id,paymentmethod,total,pay")
+      .eq("id", invoiceNo)
+      .maybeSingle();
+    if (savedSaleError) throw savedSaleError;
+    if (!savedSale) {
+      return NextResponse.json({ success: false, error: "Transaksi belum terverifikasi pada riwayat penjualan. Jangan ulangi checkout dengan invoice yang sama.", transactionSaved: false, invoiceNo }, { status: 500 });
+    }
+
+    if (paymentMethod === "Piutang") {
+      const { data: debt, error: debtError } = await supabase
+        .from("tw_debts")
+        .select("id,trxid,amount,paidamount,remainingamount,status")
+        .eq("trxid", invoiceNo)
+        .maybeSingle();
+      if (debtError) throw debtError;
+      if (!debt) {
+        console.error("Bon sale persisted without debt ledger", { invoiceNo });
+        return NextResponse.json({ success: false, error: "Penjualan tersimpan, tetapi tagihan Piutang belum terbentuk. Jangan ulangi transaksi; catat nomor invoice untuk pemulihan.", transactionSaved: true, invoiceNo }, { status: 500 });
+      }
+      if (Number(debt.amount) !== Number(savedSale.total)) {
+        console.error("Bon debt amount mismatch", { invoiceNo, saleTotal: savedSale.total, debtAmount: debt.amount });
+        return NextResponse.json({ success: false, error: "Tagihan Piutang tersimpan tetapi nominalnya tidak cocok dengan penjualan. Jangan ulangi transaksi.", transactionSaved: true, invoiceNo }, { status: 500 });
+      }
+    }
+
+    if (paymentMethod === "Transfer" || (paymentMethod === "Piutang" && Number(pay) > 0)) {
+      const { data: income, error: incomeError } = await supabase
+        .from("tw_finances")
+        .select("id,amount,source_type,source_id")
+        .eq("source_type", "SALE")
+        .eq("source_id", invoiceNo)
+        .eq("type", "Masuk")
+        .maybeSingle();
+      if (incomeError) throw incomeError;
+      if (!income) {
+        console.error("Paid sale persisted without finance income", { invoiceNo, paymentMethod });
+        return NextResponse.json({ success: false, error: "Penjualan tersimpan, tetapi pemasukan belum tercatat di Keuangan. Jangan ulangi transaksi.", transactionSaved: true, invoiceNo }, { status: 500 });
+      }
+      const expectedIncome = paymentMethod === "Transfer" ? Number(savedSale.total) : Number(savedSale.pay);
+      if (Number(income.amount) !== expectedIncome) {
+        console.error("Sale finance amount mismatch", { invoiceNo, expectedIncome, actualIncome: income.amount });
+        return NextResponse.json({ success: false, error: "Nominal pemasukan tidak cocok dengan pembayaran transaksi. Jangan ulangi transaksi.", transactionSaved: true, invoiceNo }, { status: 500 });
+      }
+    }
+
     return NextResponse.json({ success: true, data: { ...data, customerId, customerName, priceTier: customerPriceTier } }, { status: 201 });
   } catch (error) {
     console.error("POST /api/sales failed", error);
