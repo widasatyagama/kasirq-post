@@ -215,7 +215,6 @@ export default function RootLayout({
                   {features.keuangan !== false && (
                     <Link href="/keuangan" className={`tw-nav-link ${pathname === "/keuangan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="wallet" /></span>Keuangan</Link>
                   )}
-                  <Link href="/hutang-supplier" className={pathname === "/hutang-supplier" ? "tw-nav-link tw-nav-active" : "tw-nav-link"} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="receipt" /></span>Hutang Supplier</Link>
                   <Link href="/pengaturan" className={`tw-nav-link ${pathname === "/pengaturan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="settings" /></span>Pengaturan</Link>
                 </nav>
               </div>
