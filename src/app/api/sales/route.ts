@@ -61,9 +61,13 @@ export async function POST(request: Request) {
       typeof body.id === "string" && body.id.trim() ? body.id.trim() :
       typeof body.invoiceNo === "string" && body.invoiceNo.trim() ? body.invoiceNo.trim() :
       `TRX-${crypto.randomUUID()}`;
-    const paymentRaw = String(body.paymentMethod ?? body.status ?? "Tunai").toLowerCase();
-    const paymentMethod = ["piutang", "bon"].includes(paymentRaw) ? "Piutang" :
-      paymentRaw === "transfer" ? "Transfer" : "Tunai";
+    const paymentRaw = String(body.paymentMethod ?? body.status ?? "Tunai").trim().toLowerCase();
+    const paymentMethod = ["piutang", "bon", "bon / piutang"].includes(paymentRaw) ? "Piutang" :
+      paymentRaw === "transfer" ? "Transfer" :
+      ["tunai", "cash", "terbayar"].includes(paymentRaw) ? "Tunai" : null;
+    if (!paymentMethod) {
+      return NextResponse.json({ success: false, error: "Metode pembayaran tidak dikenali. Pilih Tunai, Transfer, atau Bon (Piutang)." }, { status: 400 });
+    }
     const supabase = getSupabaseClient();
     let customerName = typeof body.customerName === "string" && body.customerName.trim()
       ? body.customerName.trim()
