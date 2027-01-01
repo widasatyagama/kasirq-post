@@ -80,7 +80,7 @@ export default function KeuanganPage() {
     .filter((finance) => {
       const type = String(finance.type ?? "").toLowerCase();
       const category = String(finance.category ?? "").toLowerCase();
-      return (type === "keluar" || type === "pengeluaran") && category !== "pembelian" && category !== "pembatalan penjualan";
+      return (type === "keluar" || type === "pengeluaran") && category !== "pembelian" && category !== "pembatalan penjualan" && category !== "pembayaran hutang supplier" && category !== "pengembalian pembelian";
     })
     .reduce((sum, finance) => sum + Number(finance.amount ?? 0), 0);
 
