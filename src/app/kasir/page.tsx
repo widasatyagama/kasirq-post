@@ -314,14 +314,9 @@ export default function KasirPage() {
       alert("Nominal pembayaran tunai kurang dari total belanja!");
       return;
     }
-    if (paymentMethod === "piutang" && !selectedCustomerId) {
-      alert("Mohon masukkan nama pelanggan untuk transaksi Bon (Piutang)!");
-      return;
-    }
-
-    const transactionStatus = paymentMethod === "transfer" ? "Transfer" : paymentMethod === "piutang" ? "Bon" : "Tunai";
+    const transactionStatus = paymentMethod === "transfer" ? "Transfer" : "Tunai";
     const transactionId = "TRX-" + Date.now();
-    const resolvedCustomer = selectedCustomer?.name || customerName.trim() || (paymentMethod === "piutang" ? "Pelanggan Bon" : "Umum / Tunai");
+    const resolvedCustomer = selectedCustomer?.name || customerName.trim() || "Umum / Tunai";
     const paidAmount = paymentMethod === "cash" ? Number(payAmount) : paymentMethod === "transfer" ? totalCart : 0;
     const transaction = {
       id: transactionId,
@@ -549,14 +544,13 @@ export default function KasirPage() {
                 }}
               >
                 <option value="cash">💵 Tunai</option>
-                <option value="piutang">📝 Bon (Piutang)</option>
                 <option value="transfer">💳 Transfer</option>
               </select>
             </div>
 
             <div>
-              <label style={{ display: "block", fontSize: "0.8rem", color: paymentMethod === "piutang" ? "#DC2626" : "#334155", marginBottom: "4px", fontWeight: "600" }}>
-                Pelanggan {paymentMethod === "piutang" ? "(Wajib untuk Bon)" : "(Opsional)"}
+              <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>
+                Pelanggan (Opsional)
               </label>
               <select value={selectedCustomerId} onChange={(e) => {
                 const id = e.target.value;
@@ -602,7 +596,7 @@ export default function KasirPage() {
                 fontSize: "0.9rem",
                 marginTop: "6px",
                 cursor: "pointer",
-                background: paymentMethod === "piutang" ? "#DC2626" : "#059669",
+                background: "#059669",
                 color: "#FFFFFF",
                 border: "none",
                 borderRadius: "8px",
