@@ -28,7 +28,6 @@ export default function BarangPage() {
   const [buyPrice, setBuyPrice] = useState<number | "">("");
   const [retailPrice, setRetailPrice] = useState<number | "">("");
   const [wholesalePrice, setWholesalePrice] = useState<number | "">("");
-  const [stock, setStock] = useState<number | "">("");
   const [unit, setUnit] = useState("kg");
 
   const loadProducts = async () => {
@@ -79,6 +78,7 @@ export default function BarangPage() {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editData) { alert("Gunakan Pembelian untuk memasukkan barang dan menambah stok."); return; }
     if (!name.trim() || !skuCode.trim()) {
       alert("SKU dan nama barang wajib diisi!");
       return;
@@ -96,9 +96,9 @@ export default function BarangPage() {
 
     try {
       const response = await fetch(
-        editData ? `/api/products/${encodeURIComponent(editData.skuCode)}` : "/api/products",
+        `/api/products/${encodeURIComponent(editData.skuCode)}`,
         {
-          method: editData ? "PUT" : "POST",
+          method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         }
@@ -447,7 +447,7 @@ export default function BarangPage() {
                   type="submit"
                   style={{ background: "#059669", border: "none", color: "#FFFFFF", borderRadius: "6px", padding: "8px 16px", fontWeight: "600", cursor: "pointer", fontSize: "0.8rem" }}
                 >
-                  Simpan Barang
+                  Simpan Perubahan
                 </button>
               </div>
             </form>
