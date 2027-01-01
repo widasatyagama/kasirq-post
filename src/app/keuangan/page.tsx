@@ -5,7 +5,6 @@ import { useState, useEffect } from "react";
 export default function KeuanganPage() {
   const [salesHistory, setSalesHistory] = useState<any[]>([]);
   const [financesHistory, setFinancesHistory] = useState<any[]>([]);
-  const [debtsHistory, setDebtsHistory] = useState<any[]>([]);
   const [productsList, setProductsList] = useState<any[]>([]);
   const [isOnline, setIsOnline] = useState(true);
 
@@ -24,17 +23,14 @@ export default function KeuanganPage() {
       }
       const data = dashboard.data;
       setSalesHistory(data.sales || []);
-      setDebtsHistory(data.debts || []);
       setProductsList(products.data || []);
       setFinancesHistory(finance.data || []);
       localStorage.setItem("tw_sales_history", JSON.stringify(data.sales || []));
-      localStorage.setItem("kasirq_piutang", JSON.stringify(data.debts || []));
       localStorage.setItem("tw_products", JSON.stringify(products.data || []));
       localStorage.setItem("tw_purchase_history", JSON.stringify(finance.data || []));
     } catch {
       setSalesHistory(JSON.parse(localStorage.getItem("tw_sales_history") || "[]"));
       setFinancesHistory(JSON.parse(localStorage.getItem("tw_purchase_history") || "[]"));
-      setDebtsHistory(JSON.parse(localStorage.getItem("kasirq_piutang") || "[]"));
       setProductsList(JSON.parse(localStorage.getItem("tw_products") || "[]"));
     }
   };
@@ -56,8 +52,7 @@ export default function KeuanganPage() {
   }, []);
 
   const nonCancelledSales = salesHistory.filter((sale) => !["cancelled", "dibatalkan"].includes(String(sale.status ?? "").trim().toLowerCase()));
-  // Cash flow is sourced from the finance ledger so initial Bon payments,
-  // later installments, and other receipts are included exactly once.
+  // Cash flow is sourced from the finance ledger so recorded receipts are included exactly once.
   const pemasukanKas = financesHistory
     .filter((finance) => ["masuk", "pemasukan"].includes(String(finance.type ?? "").trim().toLowerCase()))
     .sort((a, b) => new Date(b.date ?? b.created_at ?? 0).getTime() - new Date(a.date ?? a.created_at ?? 0).getTime());
@@ -69,18 +64,6 @@ export default function KeuanganPage() {
     const buyPrice = Math.max(0, Number(product.buyPrice ?? product.buyprice ?? product.costPrice ?? 0));
     return sum + stock * buyPrice;
   }, 0);
-
-  // Outstanding Bon is read from the debt ledger, not inferred from sales status.
-  const penjualanBonAktif = debtsHistory
-    .filter((debt: any) => !["dibatalkan", "cancelled"].includes(String(debt.status ?? "").trim().toLowerCase()))
-    .map((debt: any) => ({
-      ...debt,
-      outstandingAmount: Math.max(0, Number(debt.remainingamount ?? debt.remainingAmount ?? 0)),
-      trxLabel: debt.trxid ?? debt.trxId ?? debt.id,
-      customerLabel: debt.customername ?? debt.customerName ?? "Pelanggan",
-    }))
-    .filter((debt: any) => debt.outstandingAmount > 0)
-    .sort((a: any, b: any) => new Date(b.date ?? b.created_at ?? 0).getTime() - new Date(a.date ?? a.created_at ?? 0).getTime());
 
   // Cost of goods sold uses the buy-price snapshot stored with each sale item.
   const productCostBySku = new Map(productsList.map((product: any) => [product.id ?? product.skuCode, Number(product.buyPrice ?? product.buyprice ?? 0)]));
@@ -101,7 +84,6 @@ export default function KeuanganPage() {
     })
     .reduce((sum, finance) => sum + Number(finance.amount ?? 0), 0);
 
-  const totalPiutangBelumBayar = penjualanBonAktif.reduce((sum: number, debt: any) => sum + debt.outstandingAmount, 0);
   const estimatedProfit = nonCancelledSales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0) - totalHpp - totalPengeluaranOperasional;
 
   return (
@@ -126,13 +108,7 @@ export default function KeuanganPage() {
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #059669", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
             <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Total Kas Masuk (Lunas &amp; Pelunasan)</span>
             <strong style={{ fontSize: "1.3rem", color: "#059669", fontWeight: "700" }}>Rp {totalKasMasukKeseluruhan.toLocaleString("id-ID")}</strong>
-            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Seluruh kas masuk, termasuk pembayaran awal dan cicilan Bon.</span>
-          </div>
-
-          <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #DC2626", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
-            <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Total Piutang / Bon Belum Lunas</span>
-            <strong style={{ fontSize: "1.3rem", color: "#DC2626", fontWeight: "700" }}>Rp {totalPiutangBelumBayar.toLocaleString("id-ID")}</strong>
-            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Belum masuk kas masuk (Piutang aktif)</span>
+            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Seluruh penerimaan yang tercatat pada buku kas.</span>
           </div>
 
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #D97706", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
@@ -151,52 +127,24 @@ export default function KeuanganPage() {
 
         {/* TABEL DETAIL ARUS KEUANGAN */}
         <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-            <h3 className="tw-card-title" style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: "600" }}>Rincian Arus Pemasukan Kas &amp; Piutang Bon</h3>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
-            
-            {/* Kolom Pemasukan Kas Lunas / Terbayar */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              <h4 style={{ fontSize: "0.88rem", color: "#059669", margin: 0, fontWeight: "600" }}>Pemasukan Kas Masuk ({pemasukanKas.length})</h4>
-              <div style={{ maxHeight: "320px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "8px" }}>
-                {pemasukanKas.length === 0 ? (
-                  <span style={{ fontSize: "0.82rem", color: "#64748B", fontWeight: "500" }}>Belum ada pencatatan kas masuk.</span>
-                ) : (
-                  pemasukanKas.slice(0, 15).map((finance, idx) => (
-                    <div key={finance.id ?? "masuk-" + idx} style={{ padding: "10px", background: "#F8FAFC", borderRadius: "8px", border: "1px solid #E2E8F0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                      <div style={{ minWidth: 0 }}>
-                        <strong style={{ fontSize: "0.8rem", color: "#0F172A", display: "block", fontWeight: "600" }}>{finance.description || finance.category || "Pemasukan"}</strong>
-                        <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: "500" }}>{finance.date ? new Date(finance.date).toLocaleString("id-ID") : "-"}</span>
-                      </div>
-                      <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#059669", whiteSpace: "nowrap" }}>+Rp {Number(finance.amount ?? 0).toLocaleString("id-ID")}</span>
+          <h3 className="tw-card-title" style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: "600" }}>RINCIAN ARUS PEMASUKAN KAS</h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <h4 style={{ fontSize: "0.88rem", color: "#059669", margin: 0, fontWeight: "600" }}>Pemasukan Kas Masuk ({pemasukanKas.length})</h4>
+            <div style={{ maxHeight: "320px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "8px" }}>
+              {pemasukanKas.length === 0 ? (
+                <span style={{ fontSize: "0.82rem", color: "#64748B", fontWeight: "500" }}>Belum ada pencatatan kas masuk.</span>
+              ) : (
+                pemasukanKas.slice(0, 15).map((finance, idx) => (
+                  <div key={finance.id ?? "masuk-" + idx} style={{ padding: "10px", background: "#F8FAFC", borderRadius: "8px", border: "1px solid #E2E8F0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ fontSize: "0.8rem", color: "#0F172A", display: "block", fontWeight: "600" }}>{finance.description || finance.category || "Pemasukan"}</strong>
+                      <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: "500" }}>{finance.date ? new Date(finance.date).toLocaleString("id-ID") : "-"}</span>
                     </div>
-                  ))
-                )}
-              </div>
+                    <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#059669", whiteSpace: "nowrap" }}>+Rp {Number(finance.amount ?? 0).toLocaleString("id-ID")}</span>
+                  </div>
+                ))
+              )}
             </div>
-
-            {/* Kolom Bon / Piutang Aktif */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              <h4 style={{ fontSize: "0.88rem", color: "#DC2626", margin: 0, fontWeight: "600" }}>Bon / Piutang Belum Lunas ({penjualanBonAktif.length})</h4>
-              <div style={{ maxHeight: "320px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "8px" }}>
-                {penjualanBonAktif.length === 0 ? (
-                  <span style={{ fontSize: "0.82rem", color: "#64748B", fontWeight: "500" }}>Tidak ada piutang bon aktif saat ini.</span>
-                ) : (
-                  penjualanBonAktif.slice(0, 15).map((s: any, idx: number) => (
-                    <div key={s.id ?? "bon-" + idx} style={{ padding: "10px", background: "#FEF2F2", borderRadius: "8px", display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid #FCA5A5", gap: 12 }}>
-                      <div style={{ minWidth: 0 }}>
-                        <strong style={{ fontSize: "0.8rem", color: "#991B1B", display: "block", fontWeight: "600" }}>{s.trxLabel} (Bon - {s.customerLabel})</strong>
-                        <span style={{ fontSize: "0.72rem", color: "#64748B", fontWeight: "500" }}>{s.date ? new Date(s.date).toLocaleString("id-ID") : "-"}</span>
-                      </div>
-                      <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#DC2626", whiteSpace: "nowrap" }}>Sisa Rp {s.outstandingAmount.toLocaleString("id-ID")}</span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
           </div>
         </div>
 
