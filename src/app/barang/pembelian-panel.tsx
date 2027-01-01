@@ -9,7 +9,7 @@ type DraftItem = { skuCode: string; quantity: string; unitCost: string };
 
 const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value || 0);
 
-export function PembelianPanel() {
+export function PembelianPanel({ onBack }: { onBack: () => void }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
@@ -140,7 +140,10 @@ export function PembelianPanel() {
   return (
     <section className="tw-main" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
       <header className="tw-card" style={{ padding: 18, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 10 }}>
-        <h1 style={{ margin: 0, color: "#0F172A", fontSize: "1.15rem", fontWeight: 700 }}>Pembelian / Barang Masuk</h1>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <h1 style={{ margin: 0, color: "#0F172A", fontSize: "1.15rem", fontWeight: 700 }}>Pembelian / Barang Masuk</h1>
+          <button type="button" onClick={onBack} style={{ padding: "7px 12px", border: "1px solid #CBD5E1", borderRadius: 7, background: "#fff", color: "#334155", fontWeight: 600 }}>Kembali ke Barang</button>
+        </div>
         <p style={{ margin: "5px 0 0", color: "#64748B", fontSize: "0.85rem" }}>Catat barang masuk menggunakan SKU yang sudah terdaftar. SKU baru dibuat melalui Master Kode Barang.</p>
       </header>
 
