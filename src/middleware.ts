@@ -35,4 +35,4 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icons/|manifest.json|manifest.webmanifest|sw.js).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icons/|icon-192\\.png|icon-512\\.png|manifest.json|manifest.webmanifest|sw.js).*)"] };
