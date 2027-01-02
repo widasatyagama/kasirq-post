@@ -50,6 +50,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const [storeName, setStoreName] = useState("KASIRQ STORE");
+  const [appName, setAppName] = useState("KasirQ Retail Management");
   const [appTagline, setAppTagline] = useState("SMART RETAIL MANAGEMENT");
   const [isOnline, setIsOnline] = useState(true);
   const [features, setFeatures] = useState<FeatureSettings>(DEFAULT_FEATURES);
@@ -76,6 +77,8 @@ export default function RootLayout({
   const loadSettingsAndFeatures = () => {
     const savedStore = localStorage.getItem("tw_store_name");
     if (savedStore) setStoreName(savedStore);
+    const savedAppName = localStorage.getItem("tw_app_name");
+    if (savedAppName) setAppName(savedAppName);
     const savedTagline = localStorage.getItem("tw_app_tagline");
     if (savedTagline !== null && savedTagline.trim() !== "" && savedTagline !== "SISTEM KASIR PINTAR") setAppTagline(savedTagline);
     else setAppTagline("SMART RETAIL MANAGEMENT");
@@ -83,12 +86,17 @@ export default function RootLayout({
     const savedFeatures = localStorage.getItem("kasirq_features");
     if (savedFeatures) {
       try {
-        setFeatures(JSON.parse(savedFeatures));
+        const parsed = JSON.parse(savedFeatures);
+        setFeatures(parsed && typeof parsed === "object" ? { ...DEFAULT_FEATURES, ...parsed } : DEFAULT_FEATURES);
       } catch (e) {
         setFeatures(DEFAULT_FEATURES);
       }
     }
   };
+
+  useEffect(() => {
+    document.title = `${appName} | ${storeName}`;
+  }, [appName, storeName]);
 
   useEffect(() => {
     setIsPageLoading(false);
