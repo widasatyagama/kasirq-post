@@ -102,8 +102,34 @@ export default function RootLayout({
   };
 
   useEffect(() => {
-    // Keep the hard-reset cover until the initial layout has hydrated.
-    document.documentElement.classList.remove("kasirq-hard-reset-loading");
+    // Keep the hard-reload cover in place until the document is fully loaded
+    // and the browser has painted two frames for the hydrated page.
+    const root = document.documentElement;
+    let firstFrame = 0;
+    let secondFrame = 0;
+    let cancelled = false;
+
+    const revealPage = () => {
+      if (cancelled) return;
+      firstFrame = window.requestAnimationFrame(() => {
+        secondFrame = window.requestAnimationFrame(() => {
+          if (!cancelled) root.classList.remove("kasirq-hard-reset-loading");
+        });
+      });
+    };
+
+    if (document.readyState === "complete") {
+      revealPage();
+    } else {
+      window.addEventListener("load", revealPage, { once: true });
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", revealPage);
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
   }, []);
 
   useEffect(() => {
