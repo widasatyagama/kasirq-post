@@ -398,7 +398,7 @@ export default function KasirPage() {
         </div>
       )}
 
-      <div className="tw-content" style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: "20px", padding: "24px" }}>
+      <div className="tw-content kasir-layout" style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: "20px", padding: "24px" }}>
         
         {/* KOLOM KIRI: KATALOG PRODUK & KOLOM PENCARIAN */}
         <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
@@ -439,7 +439,7 @@ export default function KasirPage() {
             </span>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "12px", maxHeight: "380px", overflowY: "auto" }}>
+          <div className="kasir-catalog-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "12px", maxHeight: "380px", overflowY: "auto" }}>
             {filteredProducts.length === 0 ? (
               <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "30px", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
                 Produk atau SKU tidak ditemukan.
@@ -448,6 +448,7 @@ export default function KasirPage() {
               filteredProducts.map((p, idx) => (
                 <div
                   key={idx}
+                  className="kasir-product-card"
                   onClick={() => handleOpenModal(p)}
                   style={{
                     padding: "12px",
