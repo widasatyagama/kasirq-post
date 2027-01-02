@@ -769,3 +769,55 @@ img, video, canvas, svg { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .tw-sidebar-shell { transition: none !important; }
 }
+
+
+/* Kasir + Dashboard mobile card layout: scoped to the requested sections. */
+@media (max-width: 768px) {
+  .dashboard-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .kasir-layout { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; padding: 12px !important; }
+  .kasir-catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+    max-height: 440px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+  .kasir-catalog-grid .kasir-product-card {
+    min-width: 0;
+    padding: 9px !important;
+    gap: 6px !important;
+    overflow: hidden;
+  }
+  .kasir-catalog-grid .kasir-product-card > div:first-child { min-width: 0; }
+  .kasir-catalog-grid .kasir-product-card > div:first-child span:nth-child(1) {
+    font-size: clamp(.64rem, 2.2vw, .72rem) !important;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .kasir-catalog-grid .kasir-product-card > div:first-child span:nth-child(2) {
+    font-size: clamp(.72rem, 2.6vw, .82rem) !important;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .kasir-catalog-grid .kasir-product-card > div:first-child span:nth-child(3) {
+    font-size: clamp(.66rem, 2.25vw, .74rem) !important;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .kasir-catalog-grid .kasir-product-card > div:last-child {
+    min-width: 0;
+    gap: 3px !important;
+    padding-top: 5px !important;
+  }
+  .kasir-catalog-grid .kasir-product-card > div:last-child span {
+    font-size: clamp(.66rem, 2.25vw, .74rem) !important;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 360px) {
+  .kasir-catalog-grid { gap: 7px !important; }
+  .kasir-catalog-grid .kasir-product-card { padding: 7px !important; }
+  .dashboard-metrics { gap: 6px !important; }
+}
