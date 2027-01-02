@@ -81,7 +81,7 @@ export default function LoginPage() {
           <form onSubmit={submitLogin} style={cardStyle}>
             <h2 style={{ fontSize: 18, fontWeight: 700, color: "#0F172A", margin: "0 0 20px" }}>Login</h2>
             <label htmlFor="ownerId" style={labelStyle}>ID Owner</label>
-            <input id="ownerId" value={ownerId} onChange={e => setOwnerId(e.target.value)} autoComplete="username" required minLength={3} maxLength={32} pattern="[A-Za-z0-9_\\-]{3,32}" style={fieldStyle} />
+            <input id="ownerId" value={ownerId} onChange={e => setOwnerId(e.target.value)} autoComplete="username" required minLength={3} maxLength={32} pattern="[A-Za-z0-9_-]{3,32}" style={fieldStyle} />
             <label htmlFor="password" style={labelStyle}>Password</label>
             <input id="password" type="password" autoComplete="current-password" required maxLength={4} value={password} onChange={e => setPassword(e.target.value)} style={fieldStyle} />
             {error && <p role="alert" style={{ color: "#B91C1C", fontSize: 13, margin: "0 0 12px" }}>{error}</p>}
@@ -97,7 +97,7 @@ export default function LoginPage() {
               <h2 style={{ fontSize: 18, fontWeight: 700, color: "#0F172A", margin: "0 0 8px" }}>Create Owner Account</h2>
               <p style={{ color: "#64748B", fontSize: 13, lineHeight: 1.5, margin: "0 0 18px" }}>Pendaftaran hanya tersedia satu kali. Akun ini memiliki akses owner ke seluruh modul.</p>
               <label htmlFor="newOwnerId" style={labelStyle}>Buat ID Owner</label>
-              <input id="newOwnerId" value={newOwnerId} onChange={e => setNewOwnerId(e.target.value)} autoComplete="username" required minLength={3} maxLength={32} pattern="[A-Za-z0-9_\\-]{3,32}" placeholder="Contoh: ownerutama" style={fieldStyle} />
+              <input id="newOwnerId" value={newOwnerId} onChange={e => setNewOwnerId(e.target.value)} autoComplete="username" required minLength={3} maxLength={32} pattern="[A-Za-z0-9_-]{3,32}" placeholder="Contoh: ownerutama" style={fieldStyle} />
               <label htmlFor="newPassword" style={labelStyle}>Buat Password</label>
               <input id="newPassword" type="password" autoComplete="new-password" required minLength={1} maxLength={4} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Maksimal 4 karakter" style={fieldStyle} />
               <label htmlFor="confirmPassword" style={labelStyle}>Ulangi Password</label>
