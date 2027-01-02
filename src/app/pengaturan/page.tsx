@@ -294,13 +294,6 @@ export default function PengaturanPage() {
         ...purchaseItems.map((item: any) => [item.id, item.purchase_id, item.product_id, Number(item.quantity ?? 0), Number(item.unit_cost ?? 0), Number(item.subtotal ?? 0)]),
       ]);
 
-      const supplierPayments = Array.isArray(data.supplierPayments) ? data.supplierPayments : [];
-      addSheet("Pembayaran_Supplier", [
-        ["RIWAYAT PEMBAYARAN SUPPLIER"],
-        ["ID Pembayaran", "ID Pembelian", "Nominal", "Metode", "Tanggal", "Catatan"],
-        ...supplierPayments.map((payment: any) => [payment.id, payment.purchase_id, Number(payment.amount ?? 0), payment.payment_method, payment.paid_at, payment.note]),
-      ]);
-
       addSheet("Mutasi_Stok", [
         ["RIWAYAT MUTASI STOK"],
         ["ID Mutasi", "SKU", "Jenis", "Jumlah (+/-)", "Sumber", "ID Sumber", "Catatan", "Tanggal"],
