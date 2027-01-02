@@ -7,6 +7,47 @@ export default function KeuanganPage() {
   const [financesHistory, setFinancesHistory] = useState<any[]>([]);
   const [productsList, setProductsList] = useState<any[]>([]);
   const [isOnline, setIsOnline] = useState(true);
+  const [physicalCash, setPhysicalCash] = useState("");
+  const [closeBooks, setCloseBooks] = useState<any[]>([]);
+  const [closeBookBusy, setCloseBookBusy] = useState(false);
+  const [closeBookMessage, setCloseBookMessage] = useState("");
+
+  const loadCloseBooks = async () => {
+    try {
+      const response = await fetch("/api/close-book", { cache: "no-store" });
+      const result = await response.json();
+      if (response.ok && result.success) setCloseBooks(result.data || []);
+    } catch (error) {
+      console.error("Gagal memuat riwayat tutup buku", error);
+    }
+  };
+
+  const submitCloseBook = async () => {
+    const amount = Number(physicalCash);
+    if (!physicalCash.trim() || !Number.isFinite(amount) || amount < 0) {
+      setCloseBookMessage("Masukkan nominal kas fisik yang valid.");
+      return;
+    }
+    if (!window.confirm("Tutup periode operasional sekarang? Pastikan seluruh transaksi sudah diperiksa.")) return;
+    setCloseBookBusy(true);
+    setCloseBookMessage("");
+    try {
+      const response = await fetch("/api/close-book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ physicalCash: amount, closedBy: "Pemilik" }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Tutup buku gagal disimpan.");
+      setPhysicalCash("");
+      setCloseBookMessage("Tutup buku berhasil disimpan. Rekap periode sudah tersimpan di database.");
+      await Promise.all([loadCloseBooks(), loadFinancialData()]);
+    } catch (error) {
+      setCloseBookMessage(error instanceof Error ? error.message : "Tutup buku gagal disimpan.");
+    } finally {
+      setCloseBookBusy(false);
+    }
+  };
 
   const loadFinancialData = async () => {
     try {
@@ -37,6 +78,7 @@ export default function KeuanganPage() {
 
   useEffect(() => {
     void loadFinancialData();
+    void loadCloseBooks();
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
@@ -134,6 +176,36 @@ export default function KeuanganPage() {
                 ))
               )}
             </div>
+          </div>
+        </div>
+
+        {/* CLOSE BOOK MANUAL: uses existing finance ledger and preserves the current finance summary. */}
+        <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "12px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
+          <h3 className="tw-card-title" style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: "600" }}>TUTUP BUKU MANUAL</h3>
+          <p style={{ margin: 0, color: "#64748B", fontSize: "0.82rem" }}>Periksa transaksi dan saldo kas terlebih dahulu. Tutup buku menyimpan rekap periode aktif tanpa menghapus riwayat transaksi.</p>
+          <label style={{ display: "flex", flexDirection: "column", gap: "6px", maxWidth: "360px", color: "#334155", fontSize: "0.82rem", fontWeight: 600 }}>
+            Kas fisik akhir (Rp)
+            <input type="number" min="0" step="1" value={physicalCash} onChange={(event) => setPhysicalCash(event.target.value)} placeholder="Masukkan hasil hitung kas fisik" style={{ width: "100%", boxSizing: "border-box", border: "1px solid #CBD5E1", borderRadius: "8px", padding: "10px 12px", color: "#0F172A" }} />
+          </label>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            <button type="button" onClick={submitCloseBook} disabled={closeBookBusy || !isOnline} style={{ border: 0, borderRadius: "8px", padding: "10px 16px", background: closeBookBusy || !isOnline ? "#94A3B8" : "#0B63CE", color: "#FFFFFF", fontWeight: 650, cursor: closeBookBusy || !isOnline ? "not-allowed" : "pointer" }}>{closeBookBusy ? "MENYIMPAN..." : "TUTUP BUKU SEKARANG"}</button>
+            {!isOnline && <span style={{ color: "#B45309", fontSize: "0.78rem" }}>Koneksi offline. Tutup buku membutuhkan koneksi database.</span>}
+          </div>
+          {closeBookMessage && <p role="status" style={{ margin: 0, color: closeBookMessage.toLowerCase().includes("berhasil") ? "#047857" : "#B91C1C", fontSize: "0.82rem" }}>{closeBookMessage}</p>}
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "4px" }}>
+            <h4 style={{ margin: 0, color: "#334155", fontSize: "0.86rem", fontWeight: 650 }}>RIWAYAT TUTUP BUKU</h4>
+            {closeBooks.length === 0 ? <span style={{ color: "#64748B", fontSize: "0.8rem" }}>Belum ada periode yang ditutup.</span> : closeBooks.map((book) => (
+              <div key={book.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", padding: "10px", border: "1px solid #E2E8F0", borderRadius: "8px", background: "#F8FAFC" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                  <strong style={{ color: "#0F172A", fontSize: "0.82rem" }}>{new Date(book.period_start).toLocaleString("id-ID")} – {new Date(book.period_end).toLocaleString("id-ID")}</strong>
+                  <span style={{ color: "#64748B", fontSize: "0.72rem" }}>Ditutup {new Date(book.closed_at).toLocaleString("id-ID")}</span>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <strong style={{ color: "#0B63CE", fontSize: "0.84rem" }}>Kas sistem Rp {Number(book.system_cash ?? 0).toLocaleString("id-ID")}</strong>
+                  <div style={{ color: Number(book.cash_difference ?? 0) === 0 ? "#047857" : "#B45309", fontSize: "0.75rem" }}>Selisih Rp {Number(book.cash_difference ?? 0).toLocaleString("id-ID")}</div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
