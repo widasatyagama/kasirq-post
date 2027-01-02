@@ -40,6 +40,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "Backup wajib dibuat ulang sebelum reset." }, { status: 400 });
     }
 
+    const backupAgeMs = Date.now() - Date.parse(backupCreatedAt);
+    if (backupAgeMs < -5 * 60 * 1000 || backupAgeMs > 24 * 60 * 60 * 1000) {
+      return NextResponse.json({ success: false, error: "Backup sudah kedaluwarsa. Buat backup baru sebelum reset." }, { status: 400 });
+    }
     const expectedProof = createHmac("sha256", secret).update(`${backupChecksum}:${backupCreatedAt}`).digest();
     const suppliedProof = Buffer.from(backupProof, "hex");
     if (suppliedProof.length !== expectedProof.length || !timingSafeEqual(suppliedProof, expectedProof)) {
@@ -61,6 +65,9 @@ export async function POST(request: NextRequest) {
     const adminClient = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
     const { data, error } = await adminClient.rpc("kasirq_reset_sales_customers_suppliers");
     if (error) {
+      if (error.message.includes("SUPPLIER_PURCHASE_DEPENDENCY")) {
+        return NextResponse.json({ success: false, error: "Reset supplier dibatalkan karena masih terhubung ke riwayat pembelian. Tidak ada data yang dihapus." }, { status: 409 });
+      }
       if (error.message.includes("SKU_COUNT_MISMATCH")) {
         return NextResponse.json({ success: false, error: "Jumlah SKU bukan 242. Reset dibatalkan tanpa menghapus data." }, { status: 409 });
       }
