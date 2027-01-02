@@ -61,10 +61,29 @@ export default function RootLayout({
   const [isPageLoading, setIsPageLoading] = useState(true);
   const pageLoadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const routeLoadingRef = useRef(false);
+  const pendingApiReadsRef = useRef(0);
+
+  const finishPageLoadingWhenIdle = () => {
+    if (!routeLoadingRef.current || pendingApiReadsRef.current > 0) return;
+    if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
+    pageLoadTimer.current = setTimeout(() => {
+      if (pendingApiReadsRef.current === 0) {
+        routeLoadingRef.current = false;
+        setIsPageLoading(false);
+      }
+    }, 180);
+  };
+
   const startPageLoading = () => {
+    routeLoadingRef.current = true;
     setIsPageLoading(true);
     if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
-    pageLoadTimer.current = setTimeout(() => setIsPageLoading(false), 12000);
+    pageLoadTimer.current = setTimeout(() => {
+      routeLoadingRef.current = false;
+      pendingApiReadsRef.current = 0;
+      setIsPageLoading(false);
+    }, 12000);
   };
 
   const showNotice = (kind: "success" | "error", message: string) => {
@@ -99,8 +118,8 @@ export default function RootLayout({
   }, [appName, storeName]);
 
   useEffect(() => {
-    setIsPageLoading(false);
-    if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
+    // Keep the progress indicator until the new module's initial API reads settle.
+    finishPageLoadingWhenIdle();
   }, [pathname]);
 
   useEffect(() => {
@@ -143,7 +162,13 @@ export default function RootLayout({
     const wrappedFetch: typeof window.fetch = async (input, init) => {
       const method = (init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(method) && url.includes("/api/") && !url.includes("/api/auth/logout");
+      const isApiRequest = url.includes("/api/");
+      const isApiRead = method === "GET" && isApiRequest && routeLoadingRef.current;
+      const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(method) && isApiRequest && !url.includes("/api/auth/logout");
+      if (isApiRead) {
+        pendingApiReadsRef.current += 1;
+        if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
+      }
       try {
         const response = await originalFetch(input, init);
         if (isMutation) {
@@ -162,6 +187,11 @@ export default function RootLayout({
       } catch (error) {
         if (isMutation) window.dispatchEvent(new CustomEvent("kasirq:notice", { detail: { kind: "error", message: "Koneksi bermasalah. Data belum dapat dipastikan tersimpan." } }));
         throw error;
+      } finally {
+        if (isApiRead) {
+          pendingApiReadsRef.current = Math.max(0, pendingApiReadsRef.current - 1);
+          finishPageLoadingWhenIdle();
+        }
       }
     };
     window.fetch = wrappedFetch;
