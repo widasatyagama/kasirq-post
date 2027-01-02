@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -52,7 +53,13 @@ export async function POST(request: NextRequest) {
     if (ownerError) throw ownerError;
     if (valid !== true) return NextResponse.json({ success: false, error: "ID owner atau password tidak valid." }, { status: 401 });
 
-    const { data, error } = await supabase.rpc("kasirq_reset_sales_customers_suppliers");
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.WIDAWIDU_SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+    if (!supabaseUrl || !serviceKey) {
+      return NextResponse.json({ success: false, error: "Kunci akses database server belum dikonfigurasi. Reset tetap terkunci." }, { status: 503 });
+    }
+    const adminClient = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+    const { data, error } = await adminClient.rpc("kasirq_reset_sales_customers_suppliers");
     if (error) {
       if (error.message.includes("SKU_COUNT_MISMATCH")) {
         return NextResponse.json({ success: false, error: "Jumlah SKU bukan 242. Reset dibatalkan tanpa menghapus data." }, { status: 409 });
