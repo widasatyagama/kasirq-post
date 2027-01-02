@@ -116,7 +116,7 @@ export async function POST(request: Request) {
     if (error) {
       if (error.message.includes("duplicate key")) {
         return NextResponse.json(
-          { success: false, error: "SKU sudah terdaftar. Gunakan edit produk atau catat barang masuk melalui Pembelian." },
+          { success: false, error: "Barcode/SKU ini sudah terdaftar. Pendaftaran ditolak agar tidak terjadi duplikasi. Gunakan SKU yang sudah ada untuk mencatat Pembelian." },
           { status: 409 }
         );
       }
