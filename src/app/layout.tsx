@@ -222,24 +222,23 @@ export default function RootLayout({
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
                   <Link href="/" className="tw-brand" style={{ transition: "all 0.2s ease", textDecoration: "none" }}>
                     <div
+                      aria-label="Logo KQ KasirQ"
                       style={{
-                        width: "34px",
-                        height: "34px",
-                        borderRadius: "8px",
-                        background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                        width: "42px",
+                        height: "42px",
+                        borderRadius: "11px",
+                        background: "linear-gradient(145deg, #087FC2 0%, #07518D 42%, #0B1730 100%)",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        boxShadow: "0 4px 12px rgba(2, 132, 199, 0.4)",
-                        border: "1px solid rgba(56, 189, 248, 0.4)",
+                        boxShadow: "0 4px 11px rgba(11, 23, 48, 0.22)",
+                        border: "1px solid rgba(125, 211, 252, 0.35)",
+                        flexShrink: 0,
                       }}
                     >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M4 4H20V16H4V4Z" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="rgba(255,255,255,0.15)" />
-                        <path d="M8 8H16" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
-                        <path d="M8 12H12" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
-                        <path d="M8 20H16" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
-                        <path d="M12 16V20" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
+                      <svg width="38" height="38" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <text x="3" y="34" fill="#FFFFFF" fontSize="31" fontWeight="900" fontStyle="italic" fontFamily="Arial, sans-serif" letterSpacing="-3">K</text>
+                        <text x="22" y="35" fill="#16D65A" fontSize="31" fontWeight="900" fontFamily="Arial, sans-serif" letterSpacing="-2">Q</text>
                       </svg>
                     </div>
                     <span className="tw-brand-copy">
