@@ -47,6 +47,13 @@ export default function PelangganPage() {
   }, []);
 
   const updatePriceTier = async (customer: any, nextTier: "retail" | "wholesale") => {
+    const previousTier = customer.price_tier === "wholesale" ? "wholesale" : "retail";
+    if (previousTier === nextTier) return;
+    const optimistic = customers.map(item =>
+      item.id === customer.id ? { ...item, price_tier: nextTier } : item
+    );
+    setCustomers(optimistic);
+    localStorage.setItem("tw_customers", JSON.stringify(optimistic));
     try {
       const response = await fetch(`/api/customers/${encodeURIComponent(customer.id)}`, {
         method: "PATCH",
@@ -55,8 +62,17 @@ export default function PelangganPage() {
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || "Skema harga gagal diperbarui.");
-      await loadCustomers();
+      if (result.data) {
+        const confirmed = optimistic.map(item => item.id === customer.id ? result.data : item);
+        setCustomers(confirmed);
+        localStorage.setItem("tw_customers", JSON.stringify(confirmed));
+      }
     } catch (error) {
+      const rolledBack = customers.map(item =>
+        item.id === customer.id ? { ...item, price_tier: previousTier } : item
+      );
+      setCustomers(rolledBack);
+      localStorage.setItem("tw_customers", JSON.stringify(rolledBack));
       alert(error instanceof Error ? error.message : "Skema harga gagal diperbarui.");
     }
   };
