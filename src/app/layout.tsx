@@ -57,6 +57,14 @@ export default function RootLayout({
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noticeId = useRef(0);
   const pathname = usePathname();
+  const [isPageLoading, setIsPageLoading] = useState(false);
+  const pageLoadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const startPageLoading = () => {
+    setIsPageLoading(true);
+    if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
+    pageLoadTimer.current = setTimeout(() => setIsPageLoading(false), 12000);
+  };
 
   const showNotice = (kind: "success" | "error", message: string) => {
     noticeId.current += 1;
@@ -81,6 +89,34 @@ export default function RootLayout({
       }
     }
   };
+
+  useEffect(() => {
+    setIsPageLoading(false);
+    if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
+  }, [pathname]);
+
+  useEffect(() => {
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin || url.pathname === pathname && url.search === window.location.search && url.hash) return;
+      if (url.pathname !== pathname || url.search !== window.location.search) startPageLoading();
+    };
+    const handlePopState = () => startPageLoading();
+    const handleBeforeUnload = () => startPageLoading();
+    document.addEventListener("click", handleDocumentClick, true);
+    window.addEventListener("popstate", handlePopState);
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      document.removeEventListener("click", handleDocumentClick, true);
+      window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     const handleNotice = (event: Event) => {
@@ -182,6 +218,11 @@ export default function RootLayout({
         <meta name="theme-color" content="#060911" />
       </head>
       <body>
+        {isPageLoading && (
+          <div className="kasirq-page-loading" role="progressbar" aria-label="Memuat halaman" aria-valuetext="Halaman sedang dimuat">
+            <span />
+          </div>
+        )}
         {notice && (
           <div key={notice.id} role={notice.kind === "error" ? "alert" : "status"} aria-live="polite" style={{ position: "fixed", top: 18, right: 20, zIndex: 5000, width: "min(420px, calc(100vw - 32px))", padding: "14px 16px", borderRadius: 10, border: `1px solid ${notice.kind === "error" ? "#FCA5A5" : "#86EFAC"}`, background: notice.kind === "error" ? "#FEF2F2" : "#F0FDF4", color: notice.kind === "error" ? "#991B1B" : "#166534", boxShadow: "0 10px 30px rgba(15,23,42,.16)", display: "flex", alignItems: "flex-start", gap: 10, fontSize: "0.9rem", fontWeight: 600 }}>
             <span aria-hidden="true" style={{ fontSize: "1.05rem", lineHeight: 1 }}>{notice.kind === "error" ? "✕" : "✓"}</span>
