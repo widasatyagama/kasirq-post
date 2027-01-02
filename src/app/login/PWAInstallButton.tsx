@@ -76,16 +76,17 @@ export default function PWAInstallButton() {
   }
 
   return (
-    <div style={{ width: "100%", marginTop: 16, textAlign: "center" }}>
+    <div style={{ width: "auto", margin: 0, textAlign: "right" }}>
       <button
         type="button"
         onClick={handleInstall}
         disabled={busy}
         aria-label="Instal aplikasi KasirQ"
         style={{
-          width: "100%",
-          maxWidth: 400,
-          padding: "12px 16px",
+          width: "auto",
+          maxWidth: "none",
+          padding: "9px 12px",
+          fontSize: 12,
           border: "1px solid #0B63CE",
           borderRadius: 9,
           background: "#0B63CE",
@@ -99,7 +100,7 @@ export default function PWAInstallButton() {
         {busy ? "Menyiapkan instalasi..." : "↓  Instal Aplikasi KasirQ"}
       </button>
       {message && (
-        <p role="status" aria-live="polite" style={{ maxWidth: 400, margin: "9px auto 0", color: installed ? "#15803D" : "#475569", fontSize: 12, lineHeight: 1.5 }}>
+        <p role="status" aria-live="polite" style={{ maxWidth: 260, margin: "8px 0 0 auto", color: installed ? "#15803D" : "#475569", fontSize: 12, lineHeight: 1.5 }}>
           {message}
         </p>
       )}
