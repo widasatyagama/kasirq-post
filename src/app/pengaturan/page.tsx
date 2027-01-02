@@ -59,13 +59,26 @@ export default function PengaturanPage() {
 
     const savedPhone = localStorage.getItem("tw_store_phone");
     if (savedPhone) setStorePhone(savedPhone);
+    const savedThermalSize = localStorage.getItem("tw_thermal_size");
+    if (savedThermalSize === "58 mm (Mini Thermal)" || savedThermalSize === "80 mm (Standar POS)") setThermalSize(savedThermalSize);
+    const savedHeader = localStorage.getItem("tw_receipt_header");
+    if (savedHeader !== null) setHeaderReceipt(savedHeader);
+    const savedFooter = localStorage.getItem("tw_receipt_footer");
+    if (savedFooter !== null) setFooterReceipt(savedFooter);
+    const savedPpnActive = localStorage.getItem("tw_ppn_active");
+    if (savedPpnActive !== null) setPpnActive(savedPpnActive === "true");
+    const savedPpnValue = localStorage.getItem("tw_ppn_value");
+    if (savedPpnValue !== null && Number.isFinite(Number(savedPpnValue)) && Number(savedPpnValue) >= 0 && Number(savedPpnValue) <= 100) setPpnValue(Number(savedPpnValue));
+    const savedPphActive = localStorage.getItem("tw_pph_active");
+    if (savedPphActive !== null) setPphActive(savedPphActive === "true");
 
-    // Load saved feature settings
+    // Normalize saved feature settings so missing/invalid keys cannot break module toggles.
     const savedFeatures = localStorage.getItem("kasirq_features");
     if (savedFeatures) {
       try {
-        setFeatures(JSON.parse(savedFeatures));
-      } catch (e) {
+        const parsed = JSON.parse(savedFeatures);
+        setFeatures(parsed && typeof parsed === "object" ? { ...DEFAULT_FEATURES, ...parsed } : DEFAULT_FEATURES);
+      } catch {
         setFeatures(DEFAULT_FEATURES);
       }
     }
@@ -84,14 +97,31 @@ export default function PengaturanPage() {
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    localStorage.setItem("tw_store_name", storeName);
-    localStorage.setItem("tw_app_name", appName);
-    localStorage.setItem("tw_app_tagline", appTagline);
-    localStorage.setItem("tw_store_address", storeAddress);
-    localStorage.setItem("tw_store_phone", storePhone);
-    window.dispatchEvent(new Event("storage"));
-    setMessage("Pengaturan dan identitas toko berhasil disimpan!");
-    setTimeout(() => setMessage(""), 3000);
+    try {
+      if (!storeName.trim() || !appName.trim() || !appTagline.trim()) {
+        setMessage("Nama aplikasi, nama toko, dan tagline wajib diisi.");
+        return;
+      }
+      if (!Number.isFinite(ppnValue) || ppnValue < 0 || ppnValue > 100) {
+        setMessage("Nilai PPN harus berada di antara 0 sampai 100 persen.");
+        return;
+      }
+      localStorage.setItem("tw_store_name", storeName.trim());
+      localStorage.setItem("tw_app_name", appName.trim());
+      localStorage.setItem("tw_app_tagline", appTagline.trim());
+      localStorage.setItem("tw_store_address", storeAddress.trim());
+      localStorage.setItem("tw_store_phone", storePhone.trim());
+      localStorage.setItem("tw_thermal_size", thermalSize);
+      localStorage.setItem("tw_receipt_header", headerReceipt.trim());
+      localStorage.setItem("tw_receipt_footer", footerReceipt.trim());
+      localStorage.setItem("tw_ppn_active", String(ppnActive));
+      localStorage.setItem("tw_ppn_value", String(ppnValue));
+      localStorage.setItem("tw_pph_active", String(pphActive));
+      window.dispatchEvent(new Event("storage"));
+      setMessage("Pengaturan toko, struk, dan pajak berhasil disimpan.");
+    } catch {
+      setMessage("Pengaturan gagal disimpan di perangkat ini. Periksa ruang penyimpanan browser.");
+    }
   };
 
   const handleToggleFeature = (key: keyof FeatureSettings) => {
@@ -201,12 +231,6 @@ export default function PengaturanPage() {
         ])),
       ]);
 
-      addSheet("Piutang_Pelanggan", [
-        ["PIUTANG PELANGGAN"],
-        ["ID Piutang", "ID Transaksi", "Nama Pelanggan", "Total Piutang", "Sudah Dibayar", "Sisa Piutang", "Status"],
-        ...debts.map((d: any) => [d.id, d.trxid, d.customername, Number(d.amount ?? 0), Number(d.paidamount ?? 0), Number(d.remainingamount ?? 0), d.status]),
-      ]);
-
       addSheet("Arus_Keuangan", [
         ["BUKU BESAR ARUS KEUANGAN"],
         ["ID", "Tanggal", "Jenis", "Kategori", "Nominal", "Keterangan", "Sumber Modul", "ID Sumber"],
@@ -267,7 +291,7 @@ export default function PengaturanPage() {
     { key: "kodeBarang", title: "Modul Kode Barang (SKU)", desc: "Katalog master data SKU dan penetapan harga" },
     { key: "pelanggan", title: "Modul Pelanggan", desc: "Manajemen database pelanggan & member" },
     { key: "supplier", title: "Modul Supplier", desc: "Database pemasok/supplier toko" },
-    { key: "pembelian", title: "Modul Hutang & Piutang / Pelunasan Bon", desc: "Pencatatan bon pelanggan & pelunasan piutang" },
+    { key: "pembelian", title: "Modul Pembelian Supplier", desc: "Pencatatan barang masuk dan pembayaran supplier (Tunai/Tempo)" },
     { key: "penjualan", title: "Modul Penjualan & Laporan", desc: "Laporan riwayat transaksi penjualan" },
     { key: "keuangan", title: "Modul Keuangan", desc: "Catatan arus kas, pemasukan, dan pengeluaran" },
   ];
