@@ -146,7 +146,7 @@ export function PembelianPanel() {
       {(error || message) && <div role="status" style={{ padding: 12, borderRadius: 8, background: error ? "#FEF2F2" : "#ECFDF5", color: error ? "#991B1B" : "#065F46", border: `1px solid ${error ? "#FECACA" : "#A7F3D0"}` }}>{error || message}</div>}
 
       <form onSubmit={submit} className="tw-card" style={{ padding: 18, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 10, display: "flex", flexDirection: "column", gap: 14 }}>
-        <h2 style={{ margin: 0, fontSize: "1rem", color: "#0F172A", fontWeight: 700 }}>Input Pembelian</h2>
+        <h2 style={{ margin: 0, fontSize: "1rem", color: "#0F172A", fontWeight: 700 }}>INPUT PEMBELIAN</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 }}>
           <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: "0.82rem", color: "#334155" }}>Nomor invoice (opsional)
             <input value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} placeholder="Otomatis jika dikosongkan" style={{ padding: 10, border: "1px solid #CBD5E1", borderRadius: 7, color: "#0F172A" }} />
@@ -206,7 +206,7 @@ export function PembelianPanel() {
 
       <section className="tw-card" style={{ padding: 18, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 10 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12 }}>
-          <h2 style={{ margin: 0, fontSize: "1rem", color: "#0F172A", fontWeight: 700 }}>Riwayat Pembelian</h2>
+          <h2 style={{ margin: 0, fontSize: "1rem", color: "#0F172A", fontWeight: 700 }}>RIWAYAT PEMBELIAN</h2>
           <button type="button" onClick={() => void loadData()} style={{ padding: "7px 11px", border: "1px solid #CBD5E1", borderRadius: 6, background: "#fff", color: "#334155" }}>Muat ulang</button>
         </div>
         {loading ? <p style={{ color: "#64748B" }}>Memuat data...</p> : purchases.length === 0 ? <p style={{ color: "#64748B" }}>Belum ada transaksi pembelian.</p> : (
