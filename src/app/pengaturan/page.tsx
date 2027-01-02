@@ -209,6 +209,8 @@ export default function PengaturanPage() {
       const stockMovements = Array.isArray(data.stockMovements) ? data.stockMovements : [];
       const purchases = Array.isArray(data.purchases) ? data.purchases : [];
       const purchaseItems = Array.isArray(data.purchaseItems) ? data.purchaseItems : [];
+      const debts = Array.isArray(data.debts) ? data.debts : [];
+      const supplierProducts = Array.isArray(data.supplierProducts) ? data.supplierProducts : [];
       const activeProducts = products.filter((product: any) => product.isactive !== false && String(product.status ?? "").toLowerCase() !== "archived");
 
       const workbook = XLSX.utils.book_new();
@@ -285,6 +287,18 @@ export default function PengaturanPage() {
         ["RIWAYAT MUTASI STOK"],
         ["ID Mutasi", "SKU", "Jenis", "Jumlah (+/-)", "Sumber", "ID Sumber", "Catatan", "Tanggal"],
         ...stockMovements.map((m: any) => [m.id, m.product_id, m.type, Number(m.quantity ?? 0), m.source_type, m.source_id, m.note, m.created_at]),
+      ]);
+
+      addSheet("Piutang", [
+        ["DATA PIUTANG (dipertahankan saat reset terbatas)"],
+        ["ID", "ID Transaksi", "Nama Pelanggan", "Nominal", "Dibayar", "Sisa", "Tanggal", "Status", "Dibuat"],
+        ...debts.map((d: any) => [d.id, d.trxid, d.customername, Number(d.amount ?? 0), Number(d.paidamount ?? 0), Number(d.remainingamount ?? 0), d.date, d.status, d.created_at]),
+      ]);
+
+      addSheet("Relasi_Supplier_SKU", [
+        ["HUBUNGAN SUPPLIER DAN SKU"],
+        ["ID", "ID Supplier", "SKU", "Dibuat"],
+        ...supplierProducts.map((link: any) => [link.id, link.supplier_id, link.product_id, link.created_at]),
       ]);
 
       addSheet("Pelanggan", [
