@@ -16,8 +16,7 @@ export default function PWAInstallButton() {
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    const previouslyInstalled = window.localStorage.getItem("kasirq_pwa_installed") === "1";
-    setInstalled(standalone || previouslyInstalled);
+    setInstalled(standalone);
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {
@@ -32,7 +31,6 @@ export default function PWAInstallButton() {
     const handleInstalled = () => {
       setInstalled(true);
       setInstallPrompt(null);
-      window.localStorage.setItem("kasirq_pwa_installed", "1");
       setMessage("KasirQ berhasil terpasang. Tombol instalasi tetap tersedia di halaman login.");
     };
 
@@ -58,7 +56,6 @@ export default function PWAInstallButton() {
         const choice = await installPrompt.userChoice;
         if (choice.outcome === "accepted") {
           setInstalled(true);
-          window.localStorage.setItem("kasirq_pwa_installed", "1");
           setMessage("Permintaan instalasi diterima. KasirQ akan tersedia dari perangkat Anda.");
         } else {
           setMessage("Instalasi belum dilakukan. Anda dapat menekan tombol ini kembali kapan saja.");
