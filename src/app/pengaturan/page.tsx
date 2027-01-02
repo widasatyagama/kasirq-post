@@ -42,6 +42,7 @@ export default function PengaturanPage() {
   const [resetOwnerId, setResetOwnerId] = useState("");
   const [resetOwnerPassword, setResetOwnerPassword] = useState("");
   const [resettingScopedData, setResettingScopedData] = useState(false);
+  const resetButtonDisabled = !databaseBackupProof || !excelBackupProof || resettingScopedData || !resetOwnerId.trim() || !resetOwnerPassword;
 
   // State Pengaturan Toggle Fitur
   const [features, setFeatures] = useState<FeatureSettings>(DEFAULT_FEATURES);
@@ -375,6 +376,7 @@ export default function PengaturanPage() {
 
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
+      <style>{`.kasirq-reset-action:not(:disabled):active { transform: translateY(2px) scale(0.99); box-shadow: inset 0 3px 6px rgba(0,0,0,.28); } .kasirq-reset-action:disabled { box-shadow: none; } .kasirq-reset-action:focus-visible { outline: 3px solid #93C5FD; outline-offset: 2px; }`}</style>
       
       <div className="tw-content" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "20px", padding: "24px" }}>
         
@@ -644,12 +646,12 @@ export default function PengaturanPage() {
             <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 12 }}>
               <strong style={{ color: "#0F172A", fontSize: "0.88rem" }}>1. Reset All Database</strong>
               <p style={{ color: "#64748B", fontSize: "0.74rem", margin: "5px 0 9px" }}>Menghapus semua data operasional termasuk SKU, harga, stok, kategori, transaksi, pelanggan, supplier, pembelian, keuangan, dan pengaturan toko.</p>
-              <button type="button" onClick={() => handleDatabaseReset("all_database")} disabled={!databaseBackupProof || !excelBackupProof || resettingScopedData || !resetOwnerId.trim() || !resetOwnerPassword} style={{ width: "100%", padding: 10, borderRadius: 8, border: 0, background: !databaseBackupProof || !excelBackupProof || resettingScopedData ? "#94A3B8" : "#991B1B", color: "#FFF", fontWeight: 700, cursor: !databaseBackupProof || !excelBackupProof || resettingScopedData ? "not-allowed" : "pointer" }}>{resettingScopedData ? "Memproses Reset..." : "Reset All Database"}</button>
+              <button type="button" onClick={() => handleDatabaseReset("all_database")} disabled={resetButtonDisabled} className="kasirq-reset-action" style={{ width: "100%", padding: 10, borderRadius: 8, border: 0, background: resetButtonDisabled ? "#94A3B8" : "#991B1B", color: "#FFF", fontWeight: 700, cursor: resetButtonDisabled ? "not-allowed" : "pointer", opacity: resetButtonDisabled ? 0.62 : 1, transition: "transform 100ms ease, box-shadow 100ms ease, background 150ms ease" }}>{resettingScopedData ? "Memproses Reset..." : "Reset All Database"}</button>
             </div>
             <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 12, marginTop: 14 }}>
               <strong style={{ color: "#0F172A", fontSize: "0.88rem" }}>2. Reset Database Transaksi</strong>
               <p style={{ color: "#64748B", fontSize: "0.74rem", margin: "5px 0 9px" }}>Menghapus transaksi, pelanggan, supplier, pembelian, keuangan, piutang, mutasi stok, relasi supplier-SKU, dan pengaturan. Semua SKU, harga, stok, serta kategori tetap utuh.</p>
-              <button type="button" onClick={() => handleDatabaseReset("operational_database")} disabled={!databaseBackupProof || !excelBackupProof || resettingScopedData || !resetOwnerId.trim() || !resetOwnerPassword} style={{ width: "100%", padding: 10, borderRadius: 8, border: 0, background: !databaseBackupProof || !excelBackupProof || resettingScopedData ? "#94A3B8" : "#B91C1C", color: "#FFF", fontWeight: 700, cursor: !databaseBackupProof || !excelBackupProof || resettingScopedData ? "not-allowed" : "pointer" }}>{resettingScopedData ? "Memproses Reset..." : "Reset Database Transaksi"}</button>
+              <button type="button" onClick={() => handleDatabaseReset("operational_database")} disabled={resetButtonDisabled} className="kasirq-reset-action" style={{ width: "100%", padding: 10, borderRadius: 8, border: 0, background: resetButtonDisabled ? "#94A3B8" : "#B91C1C", color: "#FFF", fontWeight: 700, cursor: resetButtonDisabled ? "not-allowed" : "pointer", opacity: resetButtonDisabled ? 0.62 : 1, transition: "transform 100ms ease, box-shadow 100ms ease, background 150ms ease" }}>{resettingScopedData ? "Memproses Reset..." : "Reset Database Transaksi"}</button>
             </div>
             <p style={{ color: databaseBackupProof && excelBackupProof ? "#047857" : "#92400E", background: databaseBackupProof && excelBackupProof ? "#ECFDF5" : "#FFFBEB", border: `1px solid ${databaseBackupProof && excelBackupProof ? "#A7F3D0" : "#FDE68A"}`, borderRadius: 8, padding: 9, fontSize: "0.72rem", marginTop: 12 }}>{databaseBackupProof && excelBackupProof ? "Kedua backup tervalidasi. Isi ID dan password Owner untuk melanjutkan." : "Kedua tombol reset terkunci sampai Backup Database DAN Backup Excel selesai."}</p>
           </div>
