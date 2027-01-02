@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import PWAInstallButton from "./PWAInstallButton";
 
 const fieldStyle = { width: "100%", padding: 12, border: "1px solid #CBD5E1", borderRadius: 8, marginBottom: 14, boxSizing: "border-box" as const };
 const labelStyle = { display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "#334155" };
@@ -109,6 +110,7 @@ export default function LoginPage() {
             </form>
           )}
         </div>
+        <PWAInstallButton />
         <footer style={{ marginTop: 18, textAlign: "center", color: "#64748B", fontSize: 12 }}>
           Powered by <span style={{ color: "#16A34A", fontWeight: 700 }}>HexaCore</span>
         </footer>
