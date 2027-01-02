@@ -115,7 +115,11 @@ export default function RootLayout({
       if (url.pathname !== pathname || url.search !== window.location.search) startPageLoading();
     };
     const handlePopState = () => startPageLoading();
-    const handleBeforeUnload = () => startPageLoading();
+    const handleBeforeUnload = () => {
+    // Tutup seluruh konten sebelum browser meninggalkan halaman / hard reload.
+    document.documentElement.classList.add("kasirq-hard-reset-loading");
+    startPageLoading();
+  };
     document.addEventListener("click", handleDocumentClick, true);
     window.addEventListener("popstate", handlePopState);
     window.addEventListener("beforeunload", handleBeforeUnload);
