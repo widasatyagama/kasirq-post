@@ -139,12 +139,8 @@ export function PembelianPanel() {
 
   return (
     <section className="tw-main" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
-      <header className="tw-card" style={{ padding: 18, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <h1 style={{ margin: 0, color: "#0F172A", fontSize: "1.15rem", fontWeight: 700 }}>Pembelian / Barang Masuk</h1>
-          
-        </div>
-        <p style={{ margin: "5px 0 0", color: "#64748B", fontSize: "0.85rem" }}>Catat barang masuk menggunakan SKU yang sudah terdaftar. SKU baru dibuat melalui Master Kode Barang.</p>
+      <header style={{ padding: "2px 0 0", background: "transparent", border: 0 }}>
+        <h1 style={{ margin: 0, color: "#0F172A", fontSize: "1.2rem", fontWeight: 750, letterSpacing: "0.02em" }}>BARANG</h1>
       </header>
 
       {(error || message) && <div role="status" style={{ padding: 12, borderRadius: 8, background: error ? "#FEF2F2" : "#ECFDF5", color: error ? "#991B1B" : "#065F46", border: `1px solid ${error ? "#FECACA" : "#A7F3D0"}` }}>{error || message}</div>}
