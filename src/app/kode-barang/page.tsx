@@ -272,7 +272,7 @@ export default function BarangPage() {
             </div>
           )}
 
-          <div style={{ overflowX: "auto", maxHeight: "500px", overflowY: "auto" }}
+          <div style={{ overflowX: "auto", maxHeight: "500px", overflowY: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", textAlign: "left" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
