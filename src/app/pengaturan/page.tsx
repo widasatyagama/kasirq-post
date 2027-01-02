@@ -201,7 +201,6 @@ export default function PengaturanPage() {
         ["Total Arus Kas Masuk", { t: "n", f: `SUMIF(Arus_Keuangan!C3:C${lastRow},"Masuk",Arus_Keuangan!E3:E${lastRow})` }],
         ["Total Arus Kas Keluar", { t: "n", f: `SUMIF(Arus_Keuangan!C3:C${lastRow},"Keluar",Arus_Keuangan!E3:E${lastRow})` }],
         ["Total Nilai Stok (Harga Beli × Stok)", { t: "n", f: `SUM(Inventaris_Stok!F3:F${lastRow})` }],
-        ["Total Sisa Piutang Aktif", { t: "n", f: `SUMIF(Piutang_Pelanggan!G3:G${lastRow},"<>Dibatalkan",Piutang_Pelanggan!F3:F${lastRow})` }],
       ]);
 
       addSheet("Master_SKU", [
