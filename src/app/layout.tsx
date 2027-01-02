@@ -101,6 +101,11 @@ export default function RootLayout({
   };
 
   useEffect(() => {
+    // Keep the hard-reset cover until the initial layout has hydrated.
+    document.documentElement.classList.remove("kasirq-hard-reset-loading");
+  }, []);
+
+  useEffect(() => {
     document.title = `${appName} | ${storeName}`;
   }, [appName, storeName]);
 
@@ -239,7 +244,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="id">
+    <html lang="id" className={pathname !== "/login" && pathname !== "/setup" ? "kasirq-hard-reset-loading" : undefined}>
       <head>
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#060911" />
