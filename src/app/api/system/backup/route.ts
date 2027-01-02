@@ -13,12 +13,12 @@ export async function GET() {
       ["sales", "tw_sales_history", "created_at"],
       ["customers", "tw_customers", "id"],
       ["suppliers", "tw_suppliers", "id"],
-      ["debts", "tw_debts", "id"],
       ["finances", "tw_finances", "created_at"],
       ["categories", "tw_categories", "name"],
       ["stockMovements", "tw_stock_movements", "created_at"],
       ["purchases", "tw_purchases", "created_at"],
       ["purchaseItems", "tw_purchase_items", "id"],
+      ["supplierPayments", "tw_supplier_payments", "paid_at"],
     ] as const;
     const pageSize = 1000;
     const entries = await Promise.all(tables.map(async ([key, table, order]) => {
