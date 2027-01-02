@@ -159,7 +159,8 @@ begin
   select coalesce(sum(case when lower(type) in ('masuk','pemasukan') then amount else 0 end),0),
          coalesce(sum(case when lower(type) in ('keluar','pengeluaran') then amount else 0 end),0)
   into v_income,v_expense from tw_finances where created_at>v_start and created_at<=v_end;
-  v_system_cash:=v_income-v_expense;
+  -- Transfer receipts are not physical cash and must be excluded from the drawer balance.
+  v_system_cash:=v_income-v_expense-v_sales_transfer;
   v_snapshot:=jsonb_build_object(
     'periodStart',v_start,'periodEnd',v_end,
     'sales',jsonb_build_object('cash',v_sales_cash,'transfer',v_sales_transfer,'total',v_sales_total),
