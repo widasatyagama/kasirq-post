@@ -59,6 +59,7 @@ export default function RootLayout({
   const noticeId = useRef(0);
   const pathname = usePathname();
   const [isPageLoading, setIsPageLoading] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const pageLoadFallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const routeLoadingRef = useRef(false);
@@ -108,6 +109,18 @@ export default function RootLayout({
   useEffect(() => {
     document.title = `${appName} | ${storeName}`;
   }, [appName, storeName]);
+
+  useEffect(() => {
+    setIsMobileSidebarOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsMobileSidebarOpen(false);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, []);
 
   useEffect(() => {
     // Pathname changes only after the destination route has committed to the DOM.
@@ -264,10 +277,15 @@ export default function RootLayout({
         )}
         {pathname === "/login" || pathname === "/setup" ? children : (
         <div className="tw-dashboard" style={{ display: "flex", position: "relative", minHeight: "100vh", overflowX: "hidden" }}>
-          
-          {/* SIDEBAR / NAVBAR GLOBAL */}
+          <button type="button" className="kasirq-mobile-menu-toggle" aria-label={isMobileSidebarOpen ? "Tutup menu navigasi" : "Buka menu navigasi"} aria-expanded={isMobileSidebarOpen} aria-controls="kasirq-primary-sidebar" onClick={() => setIsMobileSidebarOpen((open) => !open)}>
+            <span aria-hidden="true">{isMobileSidebarOpen ? "×" : "☰"}</span>
+          </button>
+          {isMobileSidebarOpen && <button type="button" className="kasirq-sidebar-backdrop" aria-label="Tutup menu navigasi" onClick={() => setIsMobileSidebarOpen(false)} />}
+
+          {/* SIDEBAR / NAVIGASI KIRI */}
           <div
-            className="tw-sidebar-shell"
+            id="kasirq-primary-sidebar"
+            className={`tw-sidebar-shell${isMobileSidebarOpen ? " is-mobile-open" : ""}`
             style={{
               width: "260px",
               position: "fixed",
@@ -294,7 +312,7 @@ export default function RootLayout({
             >
               <div>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
-                  <Link href="/" className="tw-brand" style={{ transition: "all 0.2s ease", textDecoration: "none" }}>
+                  <Link href="/" onClick={() => setIsMobileSidebarOpen(false)} className="tw-brand" style={{ transition: "all 0.2s ease", textDecoration: "none" }}>
                     <div
                       aria-label="Logo KQ KasirQ"
                       style={{
@@ -325,35 +343,35 @@ export default function RootLayout({
 
                 <div className="tw-nav-label" style={{ fontSize: "0.65rem", margin: "4px 0" }}>WORKSPACE</div>
                 <nav className="tw-nav" style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                  <Link href="/" className={`tw-nav-link ${pathname === "/" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="dashboard" /></span>Dashboard Monitoring</Link>
-                  <Link href="/kasir" className={`tw-nav-link ${pathname === "/kasir" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="pos" /></span>Kasir (POS)</Link>
+                  <Link href="/" onClick={() => setIsMobileSidebarOpen(false)} className={`tw-nav-link ${pathname === "/" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="dashboard" /></span>Dashboard Monitoring</Link>
+                  <Link href="/kasir" onClick={() => setIsMobileSidebarOpen(false)} className={`tw-nav-link ${pathname === "/kasir" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="pos" /></span>Kasir (POS)</Link>
                 </nav>
 
                 <div className="tw-nav-label" style={{ fontSize: "0.65rem", margin: "6px 0 4px 0" }}>MANAJEMEN TOKO</div>
                 <nav className="tw-nav" style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                   {features.barang !== false && (
-                    <Link href="/barang" className={`tw-nav-link ${pathname === "/barang" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="box" /></span>Barang</Link>
+                    <Link href="/barang" onClick={() => setIsMobileSidebarOpen(false)} className={`tw-nav-link ${pathname === "/barang" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="box" /></span>Barang</Link>
                   )}
                   {features.kodeBarang !== false && (
-                    <Link href="/kode-barang" className={`tw-nav-link ${pathname === "/kode-barang" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="tag" /></span>Kode Barang (SKU)</Link>
+                    <Link href="/kode-barang" onClick={() => setIsMobileSidebarOpen(false)} className={`tw-nav-link ${pathname === "/kode-barang" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="tag" /></span>Kode Barang (SKU)</Link>
                   )}
                   {features.pelanggan !== false && (
-                    <Link href="/pelanggan" className={`tw-nav-link ${pathname === "/pelanggan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="users" /></span>Pelanggan</Link>
+                    <Link href="/pelanggan" onClick={() => setIsMobileSidebarOpen(false)} className={`tw-nav-link ${pathname === "/pelanggan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="users" /></span>Pelanggan</Link>
                   )}
                   {features.supplier !== false && (
-                    <Link href="/supplier" className={`tw-nav-link ${pathname === "/supplier" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="truck" /></span>Supplier</Link>
+                    <Link href="/supplier" onClick={() => setIsMobileSidebarOpen(false)} className={`tw-nav-link ${pathname === "/supplier" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="truck" /></span>Supplier</Link>
                   )}
                 </nav>
 
                 <div className="tw-nav-label" style={{ fontSize: "0.65rem", margin: "6px 0 4px 0" }}>TRANSAKSI &amp; SISTEM</div>
                 <nav className="tw-nav" style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                   {features.penjualan !== false && (
-                    <Link href="/penjualan" className={`tw-nav-link ${pathname === "/penjualan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="chart" /></span>Penjualan</Link>
+                    <Link href="/penjualan" onClick={() => setIsMobileSidebarOpen(false)} className={`tw-nav-link ${pathname === "/penjualan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="chart" /></span>Penjualan</Link>
                   )}
                   {features.keuangan !== false && (
-                    <Link href="/keuangan" className={`tw-nav-link ${pathname === "/keuangan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="wallet" /></span>Keuangan</Link>
+                    <Link href="/keuangan" onClick={() => setIsMobileSidebarOpen(false)} className={`tw-nav-link ${pathname === "/keuangan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="wallet" /></span>Keuangan</Link>
                   )}
-                  <Link href="/pengaturan" className={`tw-nav-link ${pathname === "/pengaturan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="settings" /></span>Pengaturan</Link>
+                  <Link href="/pengaturan" onClick={() => setIsMobileSidebarOpen(false)} className={`tw-nav-link ${pathname === "/pengaturan" ? "tw-nav-active" : ""}`} style={{ padding: "6px 10px", fontSize: "0.85rem" }}><span className="tw-nav-icon"><ModuleIcon name="settings" /></span>Pengaturan</Link>
                 </nav>
               </div>
 
