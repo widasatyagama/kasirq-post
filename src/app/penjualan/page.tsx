@@ -5,11 +5,12 @@ import { useState, useEffect } from "react";
 export default function PenjualanPage() {
   const [sales, setSales] = useState<any[]>([]);
   const [storeInfo, setStoreInfo] = useState({
-    name: "Toko Wiwid",
-    address: "Jl. Gatot Subroto No. 88, Solo",
-    phone: "081234567890",
-    header: "Selamat Datang di Toko Wiwid",
+    name: "KASIRQ STORE",
+    address: "",
+    phone: "",
+    header: "Selamat Datang di KASIRQ STORE",
     footer: "Terima Kasih Atas Kunjungan Anda!",
+    thermalSize: "80 mm (Standar POS)",
   });
   
   // State Modal Struk / Receipt Preview
@@ -33,18 +34,17 @@ export default function PenjualanPage() {
       fallbackLoadLocal();
     }
 
-    const sName = localStorage.getItem("tw_store_name");
-    const sAddr = localStorage.getItem("tw_store_address");
-    const sPhone = localStorage.getItem("tw_store_phone");
-    if (sName || sAddr || sPhone) {
-      setStoreInfo({
-        name: sName || "Toko Wiwid",
-        address: sAddr || "Jl. Gatot Subroto No. 88, Solo",
-        phone: sPhone || "081234567890",
-        header: "Selamat Datang di " + (sName || "Toko Wiwid"),
-        footer: "Terima Kasih Atas Kunjungan Anda!",
-      });
-    }
+    const sName = localStorage.getItem("tw_store_name") || "KASIRQ STORE";
+    const sAddr = localStorage.getItem("tw_store_address") || "";
+    const sPhone = localStorage.getItem("tw_store_phone") || "";
+    setStoreInfo({
+      name: sName,
+      address: sAddr,
+      phone: sPhone,
+      header: localStorage.getItem("tw_receipt_header") || "Selamat Datang di " + sName,
+      footer: localStorage.getItem("tw_receipt_footer") || "Terima Kasih Atas Kunjungan Anda!",
+      thermalSize: localStorage.getItem("tw_thermal_size") || "80 mm (Standar POS)",
+    });
   };
 
   const processAndSetSales = (parsedSales: any[]) => {
@@ -257,9 +257,9 @@ export default function PenjualanPage() {
       {/* MODAL PRATINJAU STRUK */}
       {selectedSale && (
         <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(0,0,0,0.6)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 2000, padding: "20px" }}>
-          <div style={{ background: "#FFFFFF", color: "#0F172A", border: "1px solid #CBD5E1", borderRadius: "12px", width: "100%", maxWidth: "400px", padding: "24px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}>
+          <div style={{ background: "#FFFFFF", color: "#0F172A", border: "1px solid #CBD5E1", borderRadius: "12px", width: "100%", maxWidth: storeInfo.thermalSize.startsWith("58") ? "300px" : "400px", padding: "24px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}>
             
-            <div style={{ textAlign: "center", borderBottom: "2px dashed #CBD5E1", paddingBottom: "12px" }}>
+            <div style={{ textAlign: "center", borderBottom: "2px dashed #CBD5E1", paddingBottom: "12px" }}>\n              <p style={{ fontSize: "0.78rem", fontWeight: "600", color: "#64748B", margin: "0 0 4px" }}>{storeInfo.header}</p>
               <h2 style={{ fontSize: "1.2rem", fontWeight: "700", color: "#0F172A", margin: "0 0 4px 0" }}>{storeInfo.name.toUpperCase()}</h2>
               <p style={{ fontSize: "0.78rem", fontWeight: "500", color: "#64748B", margin: 0 }}>{storeInfo.address}</p>
               <p style={{ fontSize: "0.78rem", fontWeight: "500", color: "#64748B", margin: "2px 0 0 0" }}>Telp: {storeInfo.phone}</p>
