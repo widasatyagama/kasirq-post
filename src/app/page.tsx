@@ -184,17 +184,14 @@ export default function DashboardPage() {
         <article className="dashboard-metric metric-revenue">
           <div className="dashboard-metric-top"><span>Omzet Penjualan</span><span className="dashboard-metric-icon" aria-label="Ikon omzet penjualan"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 17 9 11l4 4 8-9"/><path d="M15 6h6v6"/></svg></span></div>
           <strong>{status.sales === "ok" ? money(metrics.revenue) : "—"}</strong>
-          <small>{status.sales === "ok" ? `${metrics.activeSales.length} transaksi tidak dibatalkan` : statusText("sales")}</small>
         </article>
         <article className="dashboard-metric metric-profit">
           <div className="dashboard-metric-top"><span>Estimasi Keuntungan</span><span className="dashboard-metric-icon" aria-label="Ikon estimasi keuntungan"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7h18M5 7l2 12h10l2-12"/><path d="M9 11h6M10 15h4"/><path d="M12 3v4"/></svg></span></div>
           <strong>{status.sales === "ok" && status.products === "ok" && status.finances === "ok" ? money(metrics.profit) : "—"}</strong>
-          <small>{status.sales === "ok" && status.products === "ok" && status.finances === "ok" ? "Omzet − HPP − pengeluaran operasional" : "Menunggu data penjualan, produk, dan keuangan"}</small>
         </article>
         <article className="dashboard-metric metric-products">
           <div className="dashboard-metric-top"><span>Produk Aktif</span><span className="dashboard-metric-icon" aria-label="Ikon produk aktif"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 8 9 5 9-5M3 8v9l9 5 9-5V8M12 13v9"/></svg></span></div>
           <strong>{status.products === "ok" ? data.products.length.toLocaleString("id-ID") : "—"}</strong>
-          <small>{status.products === "ok" ? `${metrics.lowStock.length} produk perlu perhatian stok` : statusText("products")}</small>
           <Link href="/barang">Buka data barang →</Link>
         </article>
       </section>
