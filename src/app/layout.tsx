@@ -244,7 +244,7 @@ export default function RootLayout({
                     </div>
                     <span className="tw-brand-copy">
                       <strong style={{ fontSize: "0.85rem" }}>{storeName}</strong>
-                      <small style={{ fontSize: "0.65rem" }}>{appTagline}</small>
+                      <small style={{ fontSize: "0.65rem", color: "#0B1730" }}>{appTagline}</small>
                     </span>
                   </Link>
 
