@@ -746,7 +746,18 @@ img, video, canvas, svg { max-width: 100%; }
     border: 0; border-radius: 0; background: rgba(2,6,23,.52);
     -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px);
   }
-  .tw-content-shell { width: 100% !important; margin-left: 0 !important; min-width: 0; }
+  /* Reserve a dedicated mobile control row so the menu toggle never overlaps page headers. */
+  .tw-content-shell {
+    width: 100% !important;
+    margin-left: 0 !important;
+    min-width: 0;
+    padding-top: calc(58px + env(safe-area-inset-top)) !important;
+    box-sizing: border-box;
+  }
+  .kasirq-mobile-menu-toggle {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+  }
   .kasirq-page-loading.kasirq-app-loading { left: 0; width: 100vw; }
   html.kasirq-hard-reset-loading::before, html.kasirq-hard-reset-loading::after { left: 0; }
 }
