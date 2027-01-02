@@ -23,7 +23,6 @@ export default function BarangPage() {
   const [skuCode, setSkuCode] = useState("");
   const [name, setName] = useState("");
   const [category, setCategory] = useState("Umum");
-  const [buyPrice, setBuyPrice] = useState<number | "">("");
   const [retailPrice, setRetailPrice] = useState<number | "">("");
   const [wholesalePrice, setWholesalePrice] = useState<number | "">("");
   const [unit, setUnit] = useState("kg");
@@ -66,7 +65,6 @@ export default function BarangPage() {
     setSkuCode(prod.skuCode || "");
     setName(prod.name || "");
     setCategory(prod.category || "Umum");
-    setBuyPrice(prod.buyPrice || "");
     setRetailPrice(prod.retailPrice || prod.sellPrice || "");
     setWholesalePrice(prod.wholesalePrice || "");
     setUnit(prod.unit || "kg");
@@ -86,7 +84,6 @@ export default function BarangPage() {
       skuCode: skuCode.trim(),
       name: name.trim(),
       category: category.trim() || "Umum",
-      buyPrice: Number(buyPrice) || 0,
       retailPrice: Number(retailPrice) || 0,
       wholesalePrice: Number(wholesalePrice) || 0,
       unit: unit.trim() || "kg",
@@ -396,13 +393,15 @@ export default function BarangPage() {
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Harga Modal</label>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Harga Modal (otomatis dari Pembelian)</label>
                 <input
-                  type="number"
-                  value={buyPrice}
-                  onChange={(e) => setBuyPrice(e.target.value === "" ? "" : Number(e.target.value))}
-                  style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
+                  type="text"
+                  value={`Rp ${Number(editData?.buyPrice ?? 0).toLocaleString("id-ID")}`}
+                  readOnly
+                  aria-readonly="true"
+                  style={{ width: "100%", padding: "8px 12px", background: "#F1F5F9", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#475569", fontSize: "0.85rem", fontWeight: "600", cursor: "not-allowed" }}
                 />
+                <small style={{ display: "block", color: "#64748B", marginTop: 4 }}>Harga modal diperbarui otomatis dari harga beli pada transaksi Pembelian. Ubah harga ecer dan grosir di sini.</small>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
