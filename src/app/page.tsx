@@ -395,6 +395,52 @@ export default function DashboardPage() {
           .dashboard-table tbody tr, .dashboard-sale-row { transition: none; }
         }
 
+        /* Mobile: keep all three summary cards in one horizontal row. */
+        @media (max-width: 600px) {
+          .dashboard-metrics {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            padding: 12px 12px 0;
+            align-items: stretch;
+          }
+          .dashboard-metric {
+            min-width: 0;
+            padding: 11px 8px;
+            gap: 6px;
+            border-radius: 10px;
+          }
+          .dashboard-metric-top {
+            min-width: 0;
+            align-items: flex-start;
+            gap: 4px;
+            font-size: clamp(.56rem, 2.25vw, .68rem);
+            line-height: 1.25;
+          }
+          .dashboard-metric-top > span:first-child {
+            min-width: 0;
+            overflow-wrap: anywhere;
+          }
+          .dashboard-metric-icon {
+            flex: 0 0 23px;
+            width: 23px;
+            height: 23px;
+            border-radius: 7px;
+          }
+          .dashboard-metric-icon svg { width: 15px; height: 15px; }
+          .dashboard-metric > strong {
+            max-width: 100%;
+            font-size: clamp(.68rem, 2.8vw, .92rem);
+            line-height: 1.25;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+          }
+          .dashboard-metric a {
+            font-size: clamp(.52rem, 2vw, .62rem);
+            line-height: 1.25;
+            overflow-wrap: anywhere;
+          }
+        }
+
       `}</style>
     </main>
   );
