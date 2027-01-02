@@ -1,51 +1,47 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { getSupabaseClient } from "@/lib/supabase";
+import { fetchAllPages } from "@/lib/supabase-pagination";
 
-const globalForPrisma = global as unknown as { prisma: PrismaClient };
-const prisma = globalForPrisma.prisma || new PrismaClient();
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+const csv = (value: unknown) => {
+  const raw = String(value ?? "");
+  const safe = /^[=+@\t\r-]/.test(raw) ? "'" + raw : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const type = searchParams.get("type") || "products";
-
-    let csvContent = "";
+    const type = new URL(request.url).searchParams.get("type") || "products";
+    const supabase = getSupabaseClient();
+    let rows: string[] = [];
     let filename = "export.csv";
-
     if (type === "products") {
+      const data = await fetchAllPages((from, to) => supabase.from("tw_products").select("*").order("name").range(from, to));
       filename = `Data_Barang_${Date.now()}.csv`;
-      const products = await prisma.product.findMany({ include: { category: true } });
-      
-      csvContent = "ID,SKU,Nama Barang,Kategori,Harga Beli,Harga Jual,Stok\n";
-      products.forEach((p) => {
-        csvContent += `"${p.id}","${p.sku}","${p.name}","${p.category?.name || "-"}","${p.costPrice}","${p.price}","${p.stock}"\n`;
-      });
+      rows = [["SKU","Nama Barang","Kategori","Harga Beli","Harga Retail","Harga Grosir","Stok","Satuan","Status"].map(csv).join(","), ...(data ?? []).map(p => [p.skuCode,p.name,p.category,p.buyPrice,p.retailPrice,p.wholesalePrice,p.stock,p.unit,p.status].map(csv).join(","))];
     } else if (type === "sales") {
+      const data = await fetchAllPages((from, to) => supabase.from("tw_sales_history").select("*").order("created_at", { ascending: false }).range(from, to));
       filename = `Data_Penjualan_${Date.now()}.csv`;
-      const sales = await prisma.sale.findMany({ include: { customer: true } });
-
-      csvContent = "ID,No Invoice,Tanggal,Pelanggan,Total Belanja,Nominal Bayar,Kembalian\n";
-      sales.forEach((s) => {
-        csvContent += `"${s.id}","${s.invoiceNo}","${new Date(s.createdAt).toLocaleString("id-ID")}","${s.customer?.name || "Umum"}","${s.totalAmount}","${s.payAmount}","${s.changeAmount}"\n`;
-      });
+      rows = [["ID","Tanggal","Pelanggan","Metode","Total","Dibayar","Kembalian","Status"].map(csv).join(","), ...(data ?? []).map(s => [s.id,s.date,s.customername,s.paymentmethod,s.total,s.pay,s.change,s.status].map(csv).join(","))];
     } else if (type === "customers") {
+      const data = await fetchAllPages((from, to) => supabase.from("tw_customers").select("*").order("created_at", { ascending: false }).range(from, to));
       filename = `Data_Pelanggan_${Date.now()}.csv`;
-      const customers = await prisma.customer.findMany();
-
-      csvContent = "ID,Nama Pelanggan,No Telepon,Alamat\n";
-      customers.forEach((c) => {
-        csvContent += `"${c.id}","${c.name}","${c.phone || "-"}","${c.address || "-"}"\n`;
-      });
+      rows = [["ID","Nama Pelanggan","No Telepon","Alamat"].map(csv).join(","), ...(data ?? []).map(c => [c.id,c.name,c.phone,c.address].map(csv).join(","))];
+    } else if (type === "finances") {
+      const data = await fetchAllPages((from, to) => supabase.from("tw_finances").select("*").order("created_at", { ascending: false }).range(from, to));
+      filename = `Data_Keuangan_${Date.now()}.csv`;
+      rows = [["ID","Tanggal","Jenis","Kategori","Nominal","Keterangan","Sumber Modul","ID Sumber"].map(csv).join(","), ...(data ?? []).map(f => [f.id,f.date,f.type,f.category,f.amount,f.description,f.source_type,f.source_id].map(csv).join(","))];
+    } else {
+      return NextResponse.json({ success: false, error: "Jenis export tidak didukung." }, { status: 400 });
     }
-
-    return new NextResponse(csvContent, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-      },
-    });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return new NextResponse("\\uFEFF" + rows.join("\\r\\n"), { headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Cache-Control": "no-store, private",
+    }});
+  } catch (error) {
+    console.error("GET export failed", error);
+    return NextResponse.json({ success: false, error: "Gagal mengekspor data dari database." }, { status: 500 });
   }
 }

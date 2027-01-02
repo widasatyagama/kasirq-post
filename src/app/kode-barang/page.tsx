@@ -2,512 +2,490 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { supabase } from "@/lib/supabase";
 
-export default function KodeBarangPage() {
+export default function BarangPage() {
   const [products, setProducts] = useState<any[]>([]);
+  const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [selectedSupplierId, setSelectedSupplierId] = useState("");
+  const [isOnline, setIsOnline] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isBarcodeScanning, setIsBarcodeScanning] = useState(false);
+  const barcodeScannerRef = useRef<Html5QrcodeScanner | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editData, setEditData] = useState<any>(null);
+  const [stockModalProduct, setStockModalProduct] = useState<any>(null);
+  const [stockMovements, setStockMovements] = useState<any[]>([]);
+  const [stockLoading, setStockLoading] = useState(false);
+  const [stockSaving, setStockSaving] = useState(false);
+  const [stockType, setStockType] = useState<"IN" | "OUT" | "ADJUSTMENT">("IN");
+  const [stockAmount, setStockAmount] = useState<number | "">("");
+  const [stockNote, setStockNote] = useState("");
+  const [stockError, setStockError] = useState("");
+
+  // Form State
   const [skuCode, setSkuCode] = useState("");
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("Sembako");
-  const [buyPrice, setBuyPrice] = useState<number | "">("");
+  const [category, setCategory] = useState("Umum");
   const [retailPrice, setRetailPrice] = useState<number | "">("");
   const [wholesalePrice, setWholesalePrice] = useState<number | "">("");
-  const [stock, setStock] = useState<number | "">("");
   const [unit, setUnit] = useState("kg");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [isOnline, setIsOnline] = useState(true);
-  const [message, setMessage] = useState("");
-  
-  // State tambahan untuk Scan Kamera HP
-  const [isScanning, setIsScanning] = useState(false);
-  const scannerRef = useRef<Html5QrcodeScanner | null>(null);
-
-  const skuInputRef = useRef<HTMLInputElement>(null);
 
   const loadProducts = async () => {
     try {
-      const { data, error } = await supabase.from("tw_products").select("*");
-      if (!error && data) {
-        setProducts(data);
-        localStorage.setItem("tw_products", JSON.stringify(data));
-      } else {
-        fallbackLoadLocal();
+      const response = await fetch("/api/products", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) {
+        throw new Error(result.error || "Gagal memuat produk.");
       }
-    } catch (e) {
-      fallbackLoadLocal();
-    }
-  };
-
-  const fallbackLoadLocal = () => {
-    const saved = localStorage.getItem("tw_products");
-    if (saved) {
-      try {
-        setProducts(JSON.parse(saved));
-      } catch (e) {
-        setProducts([]);
+      setProducts(result.data);
+      localStorage.setItem("tw_products", JSON.stringify(result.data));
+    } catch (error) {
+      const saved = localStorage.getItem("tw_products");
+      if (saved) {
+        try { setProducts(JSON.parse(saved)); } catch { setProducts([]); }
       }
     }
   };
 
   useEffect(() => {
     loadProducts();
+    fetch("/api/suppliers", { cache: "no-store" }).then(r => r.json()).then(r => { if (r.success && Array.isArray(r.data)) setSuppliers(r.data); }).catch(() => {});
+
     setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    const handleStorageChange = () => loadProducts();
-    window.addEventListener("storage", handleStorageChange);
-
-    if (skuInputRef.current) {
-      skuInputRef.current.focus();
-    }
-
-    const channel = supabase
-      .channel("public:tw_products_kode")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tw_products" }, () => {
-        loadProducts();
-      })
-      .subscribe();
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("storage", handleStorageChange);
-      if (scannerRef.current) {
-        scannerRef.current.clear().catch(() => {});
-      }
-      supabase.removeChannel(channel);
     };
   }, []);
 
-  const handleGenerateUniqueSku = () => {
-    const randomCode = "TW-" + Math.floor(100000 + Math.random() * 900000);
-    setSkuCode(randomCode);
-    handleSkuChange(randomCode);
-    setMessage(`ℹ️ Kode SKU unik berhasil digenerate: ${randomCode}`);
-    if (skuInputRef.current) {
-      skuInputRef.current.focus();
-    }
-  };
-
-  const toggleCameraScanner = () => {
-    if (isScanning) {
-      if (scannerRef.current) {
-        scannerRef.current.clear().catch(() => {});
-        scannerRef.current = null;
+  useEffect(() => {
+    if (!isBarcodeScanning) return;
+    let scanner: Html5QrcodeScanner | null = null;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled || !document.getElementById("reader-sku")) return;
+      try {
+        scanner = new Html5QrcodeScanner("reader-sku", {
+          fps: 12,
+          qrbox: { width: 260, height: 140 },
+          aspectRatio: 1.777,
+          rememberLastUsedCamera: true,
+        }, false);
+        barcodeScannerRef.current = scanner;
+        scanner.render((decodedText) => {
+          const scanned = decodedText.trim();
+          if (!scanned) return;
+          setSearchQuery(scanned);
+          setIsBarcodeScanning(false);
+          scanner?.clear().catch(() => {});
+          barcodeScannerRef.current = null;
+        }, () => {});
+      } catch {
+        setIsBarcodeScanning(false);
+        window.dispatchEvent(new CustomEvent("kasirq:notice", { detail: { kind: "error", message: "Kamera tidak dapat dibuka. Periksa izin kamera dan gunakan HTTPS." } }));
       }
-      setIsScanning(false);
-    } else {
-      setIsScanning(true);
-      setTimeout(() => {
-        const scanner = new Html5QrcodeScanner(
-          "reader-kode",
-          { fps: 10, qrbox: { width: 250, height: 150 } },
-          false
-        );
-        scanner.render(
-          (decodedText) => {
-            setSkuCode(decodedText);
-            handleSkuChange(decodedText);
-            scanner.clear().catch(() => {});
-            scannerRef.current = null;
-            setIsScanning(false);
-          },
-          (error) => {}
-        );
-        scannerRef.current = scanner;
-      }, 150);
-    }
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (scanner) scanner.clear().catch(() => {});
+      barcodeScannerRef.current = null;
+    };
+  }, [isBarcodeScanning]);
+
+  const handleOpenEdit = (prod: any) => {
+    setEditData(prod);
+    setSkuCode(prod.skuCode || "");
+    setName(prod.name || "");
+    setCategory(prod.category || "Umum");
+    setRetailPrice(prod.retailPrice || prod.sellPrice || "");
+    setWholesalePrice(prod.wholesalePrice || "");
+    setUnit(prod.unit || "kg");
+    setSelectedSupplierId(prod.suppliers?.[0]?.id || "");
+    setModalOpen(true);
   };
 
-  const handleSkuChange = (val: string) => {
-    setSkuCode(val);
-    const found = products.find((p) => (p.skuCode || p.skucode)?.toLowerCase() === val.trim().toLowerCase());
-    if (found) {
-      setName(found.name || "");
-      setCategory(found.category || "Sembako");
-      setBuyPrice(found.buyPrice !== undefined ? found.buyPrice : (found.buyprice !== undefined ? found.buyprice : ""));
-      setRetailPrice(found.retailPrice !== undefined ? found.retailPrice : (found.retailprice !== undefined ? found.retailprice : ""));
-      setWholesalePrice(found.wholesalePrice !== undefined ? found.wholesalePrice : (found.wholesaleprice !== undefined ? found.wholesaleprice : ""));
-      setStock(found.stock !== undefined ? found.stock : "");
-      setUnit(found.unit || "kg");
-      setMessage(`ℹ️ SKU "${val}" sudah terdaftar. Mode Update aktif.`);
-    } else {
-      setMessage("");
-    }
-  };
-
-  const handleEditRow = (p: any) => {
-    setSkuCode(p.skuCode || p.skucode || "");
-    setName(p.name || "");
-    setCategory(p.category || "Sembako");
-    setBuyPrice(p.buyPrice !== undefined ? p.buyPrice : (p.buyprice !== undefined ? p.buyprice : ""));
-    setRetailPrice(p.retailPrice !== undefined ? p.retailPrice : (p.retailprice !== undefined ? p.retailprice : ""));
-    setWholesalePrice(p.wholesalePrice !== undefined ? p.wholesalePrice : (p.wholesaleprice !== undefined ? p.wholesaleprice : ""));
-    setStock(p.stock !== undefined ? p.stock : "");
-    setUnit(p.unit || "kg");
-    setMessage(`✏️ Mode Edit aktif untuk SKU: ${p.skuCode || p.skucode}`);
-    if (skuInputRef.current) {
-      skuInputRef.current.focus();
-    }
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleSaveSku = async (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!skuCode || !name || retailPrice === "" || wholesalePrice === "") {
-      alert("Mohon lengkapi Kode SKU, Nama Barang, Harga Retail, dan Harga Grosir!");
+    if (!editData) { alert("Gunakan Pembelian untuk memasukkan barang dan menambah stok."); return; }
+    if (!name.trim() || !skuCode.trim()) {
+      alert("SKU dan nama barang wajib diisi!");
       return;
     }
 
-    const cleanSku = skuCode.trim();
-    const existingIndex = products.findIndex((p) => (p.skuCode || p.skucode)?.toLowerCase() === cleanSku.toLowerCase());
-    const parsedStockValue = stock === "" ? 0 : parseFloat(String(stock));
-
-    const productPayload = {
-      skuCode: cleanSku,
-      name,
-      category: category || "Sembako",
-      buyPrice: buyPrice === "" ? 0 : Number(buyPrice),
-      retailPrice: Number(retailPrice),
-      wholesalePrice: Number(wholesalePrice),
-      stock: parsedStockValue,
-      unit: unit || "kg",
+    const payload = {
+      skuCode: skuCode.trim(),
+      name: name.trim(),
+      category: category.trim() || "Umum",
+      retailPrice: Number(retailPrice) || 0,
+      wholesalePrice: Number(wholesalePrice) || 0,
+      unit: unit.trim() || "kg",
     };
 
-    const { error } = await supabase.from("tw_products").upsert([productPayload], { onConflict: "skuCode" });
-    
-    if (error) {
-      alert("Gagal menyimpan ke Cloud Database: " + error.message);
-      return;
-    }
-
-    let updatedProducts = [...products];
-    if (existingIndex >= 0) {
-      updatedProducts[existingIndex] = { ...updatedProducts[existingIndex], ...productPayload };
-      setMessage(`✓ Master SKU ${cleanSku} berhasil diperbarui!`);
-    } else {
-      updatedProducts = [productPayload, ...updatedProducts];
-      setMessage(`✓ Master SKU ${cleanSku} berhasil diregistrasi!`);
-    }
-
-    setProducts(updatedProducts);
-    localStorage.setItem("tw_products", JSON.stringify(updatedProducts));
-    window.dispatchEvent(new Event("storage"));
-
-    setSkuCode("");
-    setName("");
-    setCategory("Sembako");
-    setBuyPrice("");
-    setRetailPrice("");
-    setWholesalePrice("");
-    setStock("");
-    setUnit("kg");
-    setTimeout(() => setMessage(""), 4000);
-
-    if (skuInputRef.current) {
-      skuInputRef.current.focus();
+    try {
+      const response = await fetch(
+        `/api/products/${encodeURIComponent(editData.skuCode)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal menyimpan produk.");
+        return;
+      }
+      if (selectedSupplierId) {
+        const linkResponse = await fetch(`/api/suppliers/${encodeURIComponent(selectedSupplierId)}/products`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId: skuCode.trim() }) });
+        const linkResult = await linkResponse.json();
+        if (!linkResponse.ok || !linkResult.success) throw new Error(linkResult.error || "Produk tersimpan, tetapi hubungan supplier gagal disimpan.");
+      }
+      setModalOpen(false);
+      await loadProducts();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Koneksi gagal. Periksa kembali penyimpanan barang dan hubungan supplier.");
     }
   };
 
-  const handleDeleteProduct = async (sku: string) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus produk dengan SKU "${sku}" secara permanen?`)) {
-      return;
+  const handleDelete = async (sku: string) => {
+    if (!confirm("Produk akan diarsipkan. SKU dan riwayat transaksi tetap dipertahankan. Lanjutkan?")) return;
+    try {
+      const response = await fetch(`/api/products/${encodeURIComponent(sku)}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || "Gagal mengarsipkan produk.");
+        return;
+      }
+      await loadProducts();
+    } catch {
+      alert("Koneksi gagal. Produk belum diubah.");
     }
-
-    const { error } = await supabase
-      .from("tw_products")
-      .delete()
-      .eq("skuCode", sku);
-
-    if (error) {
-      alert("Gagal menghapus produk dari Cloud: " + error.message);
-      return;
-    }
-
-    const updated = products.filter((p) => (p.skuCode || p.skucode) !== sku);
-    setProducts(updated);
-    localStorage.setItem("tw_products", JSON.stringify(updated));
-    window.dispatchEvent(new Event("storage"));
-
-    setMessage(`🗑️ Produk SKU ${sku} berhasil dihapus permanen!`);
-    setTimeout(() => setMessage(""), 4000);
   };
 
-  const filteredProducts = products.filter(
-    (p) =>
-      p.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (p.skuCode || p.skucode)?.toLowerCase().includes(searchTerm.toLowerCase())
+  const openStockHistory = async (product: any) => {
+    setStockModalProduct(product);
+    setStockMovements([]);
+    setStockError("");
+    setStockType("IN");
+    setStockAmount("");
+    setStockNote("");
+    setStockLoading(true);
+    try {
+      const response = await fetch("/api/products/" + encodeURIComponent(product.skuCode) + "/stock", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.movements)) throw new Error(result.error || "Riwayat stok gagal dimuat.");
+      setStockMovements(result.movements);
+    } catch (error) {
+      setStockError(error instanceof Error ? error.message : "Riwayat stok gagal dimuat.");
+    } finally {
+      setStockLoading(false);
+    }
+  };
+
+  const submitStockMovement = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!stockModalProduct || stockAmount === "" || !Number.isFinite(Number(stockAmount)) || Number(stockAmount) < 0 || (stockType !== "ADJUSTMENT" && Number(stockAmount) <= 0)) {
+      setStockError(stockType === "ADJUSTMENT" ? "Target stok harus nol atau lebih." : "Jumlah stok harus lebih besar dari nol.");
+      return;
+    }
+    setStockSaving(true);
+    setStockError("");
+    try {
+      const response = await fetch("/api/products/" + encodeURIComponent(stockModalProduct.skuCode) + "/stock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: stockType,
+          ...(stockType === "ADJUSTMENT" ? { targetStock: Number(stockAmount) } : { quantity: Number(stockAmount) }),
+          note: stockNote.trim(),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.success === false) throw new Error(result.error || "Perubahan stok gagal disimpan.");
+      await loadProducts();
+      const updatedProduct = result.product
+        ? { ...stockModalProduct, ...result.product, skuCode: stockModalProduct.skuCode }
+        : stockModalProduct;
+      await openStockHistory(updatedProduct);
+      setStockAmount("");
+      setStockNote("");
+    } catch (error) {
+      setStockError(error instanceof Error ? error.message : "Perubahan stok gagal disimpan.");
+    } finally {
+      setStockSaving(false);
+    }
+  };
+
+  const filteredProducts = products.filter((p) =>
+    (p.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (p.skuCode || "").toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const categoryOrder = ["Sembako", "Obat - Obatan", "Minuman", "Isi Ulang / Refil", "Snack", "Bumbu Dapur", "Rokok", "Perawatan Tubuh", "Kebersihan Rumah Tangga", "Alat Mandi", "Alat & Perkakas", "Lainnya"];
+  const categoryRank = (value: string) => {
+    const normalized = (value || "Lainnya").trim().toLocaleLowerCase("id-ID");
+    const index = categoryOrder.findIndex((item) => item.toLocaleLowerCase("id-ID") === normalized);
+    return index === -1 ? categoryOrder.length : index;
+  };
+  const sortedFilteredProducts = [...filteredProducts].sort((a, b) => {
+    const categoryDifference = categoryRank(a.category) - categoryRank(b.category);
+    if (categoryDifference !== 0) return categoryDifference;
+    const categoryNameDifference = (a.category || "Lainnya").localeCompare(b.category || "Lainnya", "id");
+    if (categoryNameDifference !== 0) return categoryNameDifference;
+    return (a.name || "").localeCompare(b.name || "", "id", { sensitivity: "base" });
+  });
 
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
       
-      {/* TOPBAR DENGAN CARD HEADER SOLID ELEGAN */}
-      <header className="tw-topbar" style={{ background: "transparent", borderBottom: "none", padding: "16px 24px 0 24px" }}>
-        <div className="tw-header-card" style={{ width: "100%", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "10px", padding: "12px 20px", boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div className="tw-breadcrumb">
-            <strong style={{ color: "#0F172A", fontSize: "0.95rem", fontWeight: "700" }}>MASTER KODE BARANG</strong>
-          </div>
-          <div className="tw-topbar-right" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <span
-              className="tw-live-badge"
-              style={{
-                backgroundColor: isOnline ? "#D1FAE5" : "#FEE2E2",
-                color: isOnline ? "#065F46" : "#991B1B",
-                borderColor: isOnline ? "#A7F3D0" : "#FCA5A5",
-                fontSize: "0.75rem",
-                fontWeight: "600"
-              }}
-            >
-              <span
-                className="tw-status-dot"
-                style={{
-                  backgroundColor: isOnline ? "#059669" : "#DC2626",
-                  boxShadow: isOnline ? "0 0 8px #059669" : "0 0 8px #DC2626",
-                }}
-              />
-              {isOnline ? "ONLINE" : "OFFLINE"}
-            </span>
-          </div>
-        </div>
-      </header>
-
-      <div className="tw-content" style={{ padding: "24px", display: "grid", gridTemplateColumns: "1fr 1.6fr", gap: "20px" }}>
+      <div className="tw-content" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "20px" }}>
         
-        {/* KARTU KIRI: FORM REGISTRASI / SKU */}
-        <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "14px", height: "fit-content", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
-          <h3 className="tw-card-title" style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: "600" }}>Registrasi / Scan SKU &amp; Stok Masuk</h3>
+        {/* KARTU UTAMA DAFTAR BARANG */}
+        <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
+          
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+            <span style={{ fontSize: "1rem", color: "#0F172A", fontWeight: "600" }}>Daftar Inventaris Produk</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <input
+                type="text"
+                placeholder="Cari nama barang atau SKU..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ padding: "8px 12px", width: "260px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", fontSize: "0.85rem", color: "#0F172A", fontWeight: "500" }}
+              />
+              <button type="button" onClick={() => setIsBarcodeScanning((active) => !active)} aria-expanded={isBarcodeScanning} style={{ padding: "8px 12px", border: "1px solid #0284C7", borderRadius: 8, background: isBarcodeScanning ? "#E0F2FE" : "#FFFFFF", color: "#0369A1", fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>
+                {isBarcodeScanning ? "Tutup Kamera" : "Scan Barcode Kamera"}
+              </button>
+            </div>
+          </div>
 
-          {message && (
-            <div style={{ padding: "10px", background: message.includes("ℹ️") || message.includes("✏️") ? "#E0F2FE" : "#D1FAE5", color: message.includes("ℹ️") || message.includes("✏️") ? "#0369A1" : "#065F46", borderRadius: "8px", fontSize: "0.85rem", fontWeight: "600", border: message.includes("ℹ️") || message.includes("✏️") ? "1px solid #BAE6FD" : "1px solid #A7F3D0" }}>
-              {message}
+          {isBarcodeScanning && (
+            <div style={{ padding: 12, border: "1px solid #BAE6FD", borderRadius: 10, background: "#F0F9FF" }}>
+              <p style={{ margin: "0 0 8px", color: "#075985", fontSize: "0.8rem" }}>Arahkan kamera perangkat ke barcode. Izinkan akses kamera saat diminta. Fitur memerlukan HTTPS atau localhost.</p>
+              <div id="reader-sku" style={{ width: "100%", maxWidth: 480, margin: "0 auto" }} />
             </div>
           )}
-
-          <form onSubmit={handleSaveSku} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-                <label style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600" }}>Scan Barcode / QR / Kode SKU</label>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button
-                    type="button"
-                    onClick={handleGenerateUniqueSku}
-                    style={{ background: "transparent", border: "none", color: "#0284C7", fontSize: "0.75rem", cursor: "pointer", textDecoration: "underline", padding: 0, fontWeight: "600" }}
-                  >
-                    + Generate Kode Unik
-                  </button>
-                  <button
-                    type="button"
-                    onClick={toggleCameraScanner}
-                    style={{ background: isScanning ? "#DC2626" : "#059669", border: "none", color: "#fff", fontSize: "0.75rem", cursor: "pointer", padding: "2px 8px", borderRadius: "4px", fontWeight: "600" }}
-                  >
-                    {isScanning ? "Tutup Kamera" : "📷 Scan Kamera"}
-                  </button>
-                </div>
-              </div>
-
-              {isScanning && (
-                <div style={{ marginBottom: "10px", background: "#FFFFFF", padding: "12px", borderRadius: "8px", border: "1px solid #CBD5E1", boxShadow: "0 4px 12px rgba(0,0,0,0.05)" }}>
-                  <div id="reader-kode" style={{ width: "100%" }}></div>
-                </div>
-              )}
-
-              <input
-                ref={skuInputRef}
-                type="text"
-                placeholder="Arahkan alat scan USB, ketik, atau scan kamera..."
-                value={skuCode}
-                onChange={(e) => handleSkuChange(e.target.value)}
-                style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #0284C7", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Nama Barang</label>
-              <input
-                type="text"
-                placeholder="Contoh: Gula Pasir / Minyak Goreng..."
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
-              />
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Kategori</label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
-                >
-                  <option value="Sembako">Sembako</option>
-                  <option value="Obat - Obatan">Obat - Obatan</option>
-                  <option value="Minuman">Minuman</option>
-                  <option value="Isi Ulang / Refil">Isi Ulang / Refil</option>
-                  <option value="Snack">Snack</option>
-                  <option value="Bumbu Dapur">Bumbu Dapur</option>
-                  <option value="Rokok">Rokok</option>
-                  <option value="Perawatan Tubuh">Perawatan Tubuh</option>
-                  <option value="Kebersihan Rumah Tangga">Kebersihan Rumah Tangga</option>
-                  <option value="Alat Mandi">Alat Mandi</option>
-                  <option value="Alat & Perkakas">Alat & Perkakas</option>
-                  <option value="Lainnya">Lainnya</option>
-                </select>
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Satuan Unit</label>
-                <select
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                  style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
-                >
-                  <option value="kg">Kg (Kilogram)</option>
-                  <option value="gram">Gram</option>
-                  <option value="pcs">Pcs</option>
-                  <option value="pack">Pack</option>
-                  <option value="slop">Slop</option>
-                  <option value="liter">Liter</option>
-                  <option value="renceng">Renceng</option>
-                  <option value="krat">Krat</option>
-                  <option value="galon">Galon</option>
-                  <option value="Lusin">Lusin</option>
-                  <option value="dus">Dus</option>
-                </select>
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Qty Stok Awal</label>
-                <input
-                  type="number"
-                  step="any"
-                  placeholder="0 atau 0.25"
-                  value={stock}
-                  onChange={(e) => setStock(e.target.value === "" ? "" : parseFloat(e.target.value))}
-                  style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
-                />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Harga Modal</label>
-                <input
-                  type="number"
-                  placeholder="0"
-                  value={buyPrice}
-                  onChange={(e) => setBuyPrice(e.target.value === "" ? "" : Number(e.target.value))}
-                  style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "0.8rem", color: "#059669", marginBottom: "4px", fontWeight: "600" }}>Harga Retail</label>
-                <input
-                  type="number"
-                  placeholder="0"
-                  value={retailPrice}
-                  onChange={(e) => setRetailPrice(e.target.value === "" ? "" : Number(e.target.value))}
-                  style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #059669", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
-                />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: "0.8rem", color: "#D97706", marginBottom: "4px", fontWeight: "600" }}>Harga Grosir</label>
-                <input
-                  type="number"
-                  placeholder="0"
-                  value={wholesalePrice}
-                  onChange={(e) => setWholesalePrice(e.target.value === "" ? "" : Number(e.target.value))}
-                  style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #D97706", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
-                />
-              </div>
-            </div>
-
-            <button type="submit" className="tw-btn tw-btn-primary" style={{ padding: "10px", fontWeight: "600", marginTop: "4px", background: "#059669", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontSize: "0.9rem" }}>
-              SIMPAN / UPDATE
-            </button>
-          </form>
-        </div>
-
-        {/* KARTU KANAN: DAFTAR MASTER SKU */}
-        <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-            <h3 className="tw-card-title" style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: "600" }}>Daftar Master SKU [{filteredProducts.length}]</h3>
-            <input
-              type="text"
-              placeholder="Cari SKU / Nama Barang..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{ padding: "6px 12px", borderRadius: "8px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", fontSize: "0.85rem", width: "200px", fontWeight: "500" }}
-            />
-          </div>
 
           <div style={{ overflowX: "auto", maxHeight: "500px", overflowY: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", textAlign: "left" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>SKU</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Nama Barang</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Kategori</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Stok / Satuan</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Retail</th>
-                  <th style={{ padding: "10px", fontWeight: "600" }}>Grosir</th>
-                  <th style={{ padding: "10px", textAlign: "center", fontWeight: "600" }}>Aksi</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "left", whiteSpace: "nowrap" }}>SKU / Kategori</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "left", whiteSpace: "nowrap" }}>Nama Barang</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Supplier</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Stok</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Harga Modal</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Harga Retail (R)</th>
+                  <th style={{ padding: "10px", fontWeight: "600", textAlign: "center", whiteSpace: "nowrap" }}>Harga Grosir (G)</th>
+
                 </tr>
               </thead>
               <tbody>
                 {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ padding: "40px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
-                      Belum ada master SKU terdaftar.
+                    <td colSpan={8} style={{ padding: "30px", textAlign: "center", color: "#64748B", fontSize: "0.85rem", fontWeight: "500" }}>
+                      Belum ada data barang atau produk ditemukan.
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map((p, idx) => {
-                    const codeVal = p.skuCode || p.skucode;
-                    const retailVal = p.retailPrice !== undefined ? p.retailPrice : p.retailprice;
-                    const wholesaleVal = p.wholesalePrice !== undefined ? p.wholesalePrice : p.wholesaleprice;
-
-                    return (
-                      <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
-                        <td style={{ padding: "10px", fontWeight: "600", color: "#0284C7" }}>{codeVal}</td>
-                        <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>{p.name}</td>
-                        <td style={{ padding: "10px", color: "#64748B", fontSize: "0.78rem", fontWeight: "500" }}>{p.category || "Sembako"}</td>
-                        <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>
-                          {p.stock !== undefined ? p.stock : 0} <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "normal" }}>({p.unit || "kg"})</span>
-                        </td>
-                        <td style={{ padding: "10px", color: "#059669", fontWeight: "600" }}>Rp {(retailVal || 0).toLocaleString("id-ID")}</td>
-                        <td style={{ padding: "10px", color: "#D97706", fontWeight: "600" }}>Rp {(wholesaleVal || 0).toLocaleString("id-ID")}</td>
-                        <td style={{ padding: "10px", textAlign: "center", display: "flex", justifyContent: "center", gap: "6px" }}>
-                          <button
-                            type="button"
-                            onClick={() => handleEditRow(p)}
-                            style={{ padding: "4px 10px", background: "#0284C7", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProduct(codeVal)}
-                            style={{ padding: "4px 10px", background: "#DC2626", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "0.75rem", fontWeight: "600" }}
-                          >
-                            Hapus
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
+                  sortedFilteredProducts.map((p, idx) => (
+                    <tr key={idx} style={{ borderBottom: "1px solid #F1F5F9", transition: "background 0.2s" }}>
+                      <td style={{ padding: "10px" }}>
+                        <span style={{ color: "#0284C7", display: "block", fontSize: "0.8rem", fontWeight: "700" }}>{p.skuCode}</span>
+                        <span style={{ color: "#64748B", fontSize: "0.75rem", fontWeight: "500", display: "block", marginTop: "2px" }}>{p.category || "Umum"}</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "9px", marginTop: "7px", flexWrap: "wrap" }}>
+                          <button type="button" onClick={() => handleOpenEdit(p)} style={{ border: 0, padding: 0, background: "transparent", color: "#0284C7", cursor: "pointer", fontSize: "0.72rem", fontWeight: 700 }}>Edit</button>
+                          <button type="button" onClick={() => openStockHistory(p)} style={{ border: 0, padding: 0, background: "transparent", color: "#0F766E", cursor: "pointer", fontSize: "0.72rem", fontWeight: 700 }}>Stok</button>
+                          <button type="button" onClick={() => handleDelete(p.skuCode)} style={{ border: 0, padding: 0, background: "transparent", color: "#DC2626", cursor: "pointer", fontSize: "0.72rem", fontWeight: 700 }}>Hapus</button>
+                        </div>
+                      </td>
+                      <td style={{ padding: "10px", color: "#0F172A", fontWeight: "600" }}>{p.name}</td>
+                      <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", color: "#475569", fontWeight: "500" }}>{Array.isArray(p.suppliers) && p.suppliers.length ? p.suppliers.map((supplier: any) => supplier.name).join(", ") : "-"}</td>
+                      <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", color: "#0F172A", fontWeight: "500" }}>{p.stock} {p.unit || "kg"}</td>
+                      <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", color: "#475569", fontWeight: "500" }}>Rp {Number(p.buyPrice || 0).toLocaleString("id-ID")}</td>
+                      <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", color: "#059669", fontWeight: "600" }}>Rp {Number(p.retailPrice || p.sellPrice || 0).toLocaleString("id-ID")}</td>
+                      <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", color: "#D97706", fontWeight: "600" }}>Rp {Number(p.wholesalePrice || 0).toLocaleString("id-ID")}</td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>
           </div>
+
         </div>
 
       </div>
+
+      {stockModalProduct && (
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2100, padding: 16 }}>
+          <div style={{ width: "100%", maxWidth: 680, maxHeight: "90vh", overflowY: "auto", background: "#fff", border: "1px solid #CBD5E1", borderRadius: 12, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+              <div>
+                <h2 style={{ margin: 0, color: "#0F172A", fontSize: "1rem", fontWeight: 700 }}>Riwayat & Penyesuaian Stok</h2>
+                <p style={{ margin: "4px 0 0", color: "#64748B", fontSize: "0.8rem" }}>{stockModalProduct.name} · {stockModalProduct.skuCode} · Stok saat ini: {stockModalProduct.stock} {stockModalProduct.unit || "kg"}</p>
+              </div>
+              <button type="button" onClick={() => setStockModalProduct(null)} style={{ border: 0, background: "transparent", color: "#64748B", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
+            </div>
+            {stockError && <div role="alert" style={{ padding: 10, borderRadius: 8, color: "#991B1B", background: "#FEF2F2", border: "1px solid #FECACA", fontSize: "0.82rem" }}>{stockError}</div>}
+            <form onSubmit={submitStockMovement} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, alignItems: "end" }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.8rem" }}>Jenis mutasi
+                <select value={stockType} onChange={e => setStockType(e.target.value as "IN" | "OUT" | "ADJUSTMENT")} style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 6, background: "#fff" }}>
+                  <option value="IN">Stok masuk</option><option value="OUT">Stok keluar</option><option value="ADJUSTMENT">Sesuaikan ke stok aktual</option>
+                </select>
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.8rem" }}>{stockType === "ADJUSTMENT" ? "Target stok akhir" : "Jumlah"}
+                <input type="number" min="0" step="0.01" value={stockAmount} onChange={e => setStockAmount(e.target.value === "" ? "" : Number(e.target.value))} required style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 6 }} />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, color: "#334155", fontSize: "0.8rem" }}>Catatan
+                <input value={stockNote} onChange={e => setStockNote(e.target.value)} maxLength={180} placeholder="Opsional" style={{ padding: 9, border: "1px solid #CBD5E1", borderRadius: 6 }} />
+              </label>
+              <button type="submit" disabled={stockSaving} style={{ padding: "10px 14px", background: stockSaving ? "#94A3B8" : "#0F766E", color: "#fff", border: 0, borderRadius: 6, fontWeight: 600, cursor: stockSaving ? "wait" : "pointer" }}>{stockSaving ? "Menyimpan..." : "Simpan Mutasi"}</button>
+            </form>
+            <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 12 }}>
+              <h3 style={{ margin: "0 0 8px", color: "#0F172A", fontSize: "0.88rem", fontWeight: 700 }}>Riwayat Mutasi</h3>
+              {stockLoading ? <p style={{ color: "#64748B", fontSize: "0.82rem" }}>Memuat riwayat...</p> : stockMovements.length === 0 ? <p style={{ color: "#64748B", fontSize: "0.82rem" }}>Belum ada riwayat mutasi stok.</p> : (
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
+                    <thead><tr style={{ textAlign: "left", color: "#475569", borderBottom: "1px solid #CBD5E1" }}><th style={{ padding: 8 }}>Tanggal</th><th style={{ padding: 8 }}>Jenis</th><th style={{ padding: 8 }}>Perubahan</th><th style={{ padding: 8 }}>Sumber / Catatan</th></tr></thead>
+                    <tbody>{stockMovements.map((movement, index) => (
+                      <tr key={movement.id || index} style={{ borderBottom: "1px solid #F1F5F9" }}>
+                        <td style={{ padding: 8, whiteSpace: "nowrap" }}>{movement.created_at ? new Date(movement.created_at).toLocaleString("id-ID") : "-"}</td>
+                        <td style={{ padding: 8 }}>{movement.type || "-"}</td>
+                        <td style={{ padding: 8, fontWeight: 600, color: Number(movement.quantity) < 0 ? "#B91C1C" : "#047857" }}>{Number(movement.quantity || 0).toLocaleString("id-ID")} {stockModalProduct.unit || ""}</td>
+                        <td style={{ padding: 8, maxWidth: 240, overflowWrap: "anywhere" }}>{movement.note || movement.source_type || "-"}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL TAMBAH / EDIT BARANG */}
+      {modalOpen && (
+        <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", backgroundColor: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2000, padding: "16px" }}>
+          <div style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", width: "100%", maxWidth: "450px", padding: "24px", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}>
+            <span style={{ color: "#0F172A", display: "block", marginBottom: "14px", fontSize: "1.1rem", fontWeight: "600" }}>
+              Edit Data Barang
+            </span>
+
+            <form onSubmit={handleSaveProduct} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <div>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Kode SKU</label>
+                <input
+                  type="text"
+                  value={skuCode}
+                  onChange={(e) => setSkuCode(e.target.value)}
+                  readOnly={!!editData}
+                  title={editData ? "SKU tidak dapat diubah setelah terdaftar." : "Kode SKU untuk barang baru."}
+                  style={{ width: "100%", padding: "8px 12px", background: editData ? "#F1F5F9" : "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500", cursor: editData ? "not-allowed" : "text" }}
+                  required
+                />
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Nama Barang</label>
+                <input
+                  type="text"
+                  placeholder="Masukkan nama barang..."
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
+                  required
+                />
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Supplier Barang (opsional)</label>
+                <select value={selectedSupplierId} onChange={e => setSelectedSupplierId(e.target.value)} style={{ width: "100%", padding: "9px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem" }}>
+                  <option value="">Belum ditentukan</option>
+                  {suppliers.map(supplier => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+                </select>
+                <small style={{ display: "block", color: "#64748B", marginTop: 4 }}>Supplier ini akan ditambahkan ke daftar pemasok SKU. Pemasok lain tetap dipertahankan.</small>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Kategori</label>
+                  <input
+                    type="text"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Satuan (Unit)</label>
+                  <input
+                    type="text"
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                    style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Harga Modal (otomatis dari Pembelian)</label>
+                <input
+                  type="text"
+                  value={`Rp ${Number(editData?.buyPrice ?? 0).toLocaleString("id-ID")}`}
+                  readOnly
+                  aria-readonly="true"
+                  style={{ width: "100%", padding: "8px 12px", background: "#F1F5F9", border: "1px solid #CBD5E1", borderRadius: "6px", color: "#475569", fontSize: "0.85rem", fontWeight: "600", cursor: "not-allowed" }}
+                />
+                <small style={{ display: "block", color: "#64748B", marginTop: 4 }}>Harga modal diperbarui otomatis dari harga beli pada transaksi Pembelian. Ubah harga ecer dan grosir di sini.</small>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", color: "#059669", marginBottom: "4px", fontWeight: "600" }}>Harga Retail (R)</label>
+                  <input
+                    type="number"
+                    value={retailPrice}
+                    onChange={(e) => setRetailPrice(e.target.value === "" ? "" : Number(e.target.value))}
+                    style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #059669", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", color: "#D97706", marginBottom: "4px", fontWeight: "600" }}>Harga Grosir (G)</label>
+                  <input
+                    type="number"
+                    value={wholesalePrice}
+                    onChange={(e) => setWholesalePrice(e.target.value === "" ? "" : Number(e.target.value))}
+                    style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #D97706", borderRadius: "6px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "10px" }}>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  style={{ background: "transparent", border: "1px solid #CBD5E1", color: "#475569", borderRadius: "6px", padding: "8px 14px", cursor: "pointer", fontSize: "0.8rem", fontWeight: "600" }}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  style={{ background: "#059669", border: "none", color: "#FFFFFF", borderRadius: "6px", padding: "8px 16px", fontWeight: "600", cursor: "pointer", fontSize: "0.8rem" }}
+                >
+                  Simpan Perubahan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
