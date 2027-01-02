@@ -243,8 +243,8 @@ export default function RootLayout({
                       </svg>
                     </div>
                     <span className="tw-brand-copy">
-                      <strong style={{ fontSize: "0.85rem" }}>{storeName}</strong>
-                      <small style={{ fontSize: "0.65rem", color: "#0B1730" }}>{appTagline}</small>
+                      <strong style={{ fontSize: "0.85rem" }}>{storeName.endsWith("Q") ? <>{storeName.slice(0, -1)}<span style={{ color: "#16A34A" }}>Q</span></> : storeName}</strong>
+                      <small style={{ fontSize: "0.65rem", fontWeight: 700, letterSpacing: "1px", background: "linear-gradient(180deg, #A9C2D8 0%, #5D7F9F 48%, #D0DCE7 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", textShadow: "0 1px 2px rgba(15, 23, 42, 0.16)" }}>{appTagline}</small>
                     </span>
                   </Link>
 
