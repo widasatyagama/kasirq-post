@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -18,7 +18,8 @@ export async function GET() {
       ["stockMovements", "tw_stock_movements", "created_at"],
       ["purchases", "tw_purchases", "created_at"],
       ["purchaseItems", "tw_purchase_items", "id"],
-      ["supplierPayments", "tw_supplier_payments", "paid_at"],
+      ["debts", "tw_debts", "created_at"],
+      ["supplierProducts", "tw_supplier_products", "created_at"],
     ] as const;
     const pageSize = 1000;
     const entries = await Promise.all(tables.map(async ([key, table, order]) => {
@@ -47,11 +48,15 @@ export async function GET() {
     };
     const payload = JSON.stringify(backup, null, 2);
     const checksum = createHash("sha256").update(payload).digest("hex");
+    const sessionSecret = process.env.KASIRQ_SESSION_SECRET;
+    const backupProof = sessionSecret ? createHmac("sha256", sessionSecret).update(`${checksum}:${backup.createdAt}`).digest("hex") : "";
     const filename = `kasirq-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
     return new NextResponse(payload, { headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Disposition": `attachment; filename="${filename}"`,
       "Cache-Control": "no-store, private", "X-Backup-SHA256": checksum,
+      "X-Backup-Created-At": backup.createdAt,
+      ...(backupProof ? { "X-Backup-Proof": backupProof } : {}),
     }});
   } catch (error) {
     console.error("KasirQ backup failed", error);
