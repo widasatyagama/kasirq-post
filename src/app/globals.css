@@ -658,8 +658,8 @@ img, video, canvas, svg { max-width: 100%; }
   .dashboard-lower-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; padding: 12px 12px 0 !important; }
   .dashboard-footer { padding: 12px; gap: 6px; flex-wrap: wrap; }
   .kasirq-page-loading.kasirq-app-loading { left: 0; width: 100vw; }
-  html.kasirq-hard-reset-loading::before { left: 0; }
-  html.kasirq-hard-reset-loading::after { left: 0; }
+  html.kasirq-hard-reset-loading::before { top: 168px; left: 0; }
+  html.kasirq-hard-reset-loading::after { top: 168px; left: 0; }
 }
 
 @media (max-width: 480px) {
