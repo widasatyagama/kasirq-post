@@ -259,7 +259,7 @@ export default function PenjualanPage() {
         <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(0,0,0,0.6)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 2000, padding: "20px" }}>
           <div style={{ background: "#FFFFFF", color: "#0F172A", border: "1px solid #CBD5E1", borderRadius: "12px", width: "100%", maxWidth: storeInfo.thermalSize.startsWith("58") ? "300px" : "400px", padding: "24px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}>
             
-            <div style={{ textAlign: "center", borderBottom: "2px dashed #CBD5E1", paddingBottom: "12px" }}>\n              <p style={{ fontSize: "0.78rem", fontWeight: "600", color: "#64748B", margin: "0 0 4px" }}>{storeInfo.header}</p>
+            <div style={{ textAlign: "center", borderBottom: "2px dashed #CBD5E1", paddingBottom: "12px" }}><p style={{ fontSize: "0.78rem", fontWeight: "600", color: "#64748B", margin: "0 0 4px" }}>{storeInfo.header}</p>
               <h2 style={{ fontSize: "1.2rem", fontWeight: "700", color: "#0F172A", margin: "0 0 4px 0" }}>{storeInfo.name.toUpperCase()}</h2>
               <p style={{ fontSize: "0.78rem", fontWeight: "500", color: "#64748B", margin: 0 }}>{storeInfo.address}</p>
               <p style={{ fontSize: "0.78rem", fontWeight: "500", color: "#64748B", margin: "2px 0 0 0" }}>Telp: {storeInfo.phone}</p>
