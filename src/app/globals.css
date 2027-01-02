@@ -436,6 +436,16 @@ input[type="number"]::-webkit-outer-spin-button {
   background: #FFFFFF;
 }
 
+/* Area kerja saja yang ditutup; sidebar tetap terlihat dan siap digunakan. */
+.kasirq-page-loading.kasirq-app-loading {
+  left: 260px;
+  width: calc(100vw - 260px);
+}
+.kasirq-page-loading.kasirq-auth-loading {
+  left: 0;
+  width: 100vw;
+}
+
 .kasirq-page-loading span {
   position: absolute;
   top: 0;
@@ -453,7 +463,10 @@ input[type="number"]::-webkit-outer-spin-button {
 html.kasirq-hard-reset-loading::before {
   content: "";
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 260px;
   z-index: 2147483646;
   background: #FFFFFF;
   pointer-events: all;
@@ -462,7 +475,7 @@ html.kasirq-hard-reset-loading::after {
   content: "";
   position: fixed;
   top: 0;
-  left: -34%;
+  left: 260px;
   width: 34%;
   height: 3px;
   z-index: 2147483647;
