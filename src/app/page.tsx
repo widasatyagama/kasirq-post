@@ -289,6 +289,118 @@ export default function DashboardPage() {
         .dashboard-sale-total { color:#0f172a; font-size:.75rem; white-space:nowrap; text-align:right; }
         .dashboard-footer { display:flex; justify-content:space-between; gap:12px; padding:16px 24px 22px; color:#94a3b8; font-size:.66rem; }
         @media(max-width:1100px) { .dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }.dashboard-lower-grid { grid-template-columns:1fr; } }
+
+        /* MODERN RETAIL DASHBOARD — scoped hanya untuk halaman Dashboard */
+        .dashboard-heading {
+          background: linear-gradient(125deg, #ffffff 0%, #f1f7ff 100%);
+          border-color: #cbdcf0;
+          box-shadow: 0 8px 24px rgba(15, 45, 85, .075), inset 0 1px 0 rgba(255,255,255,.9);
+          transition: border-color 220ms ease, box-shadow 220ms ease;
+        }
+        .dashboard-heading:hover {
+          border-color: #9fc4ed;
+          box-shadow: 0 12px 28px rgba(11, 99, 206, .10);
+        }
+        .dashboard-eyebrow { color: #0b63ce; }
+        .dashboard-heading h1 { color: #102b50; letter-spacing: -.025em; }
+        .dashboard-clock {
+          padding: 10px 14px;
+          border: 1px solid #c8dcf2;
+          border-radius: 12px;
+          background: linear-gradient(145deg, #f4f9ff, #eaf3ff);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
+        }
+        .dashboard-clock span { color: #0759b5; }
+        .dashboard-metric {
+          position: relative;
+          overflow: hidden;
+          border-color: #cbdcf0;
+          background: linear-gradient(145deg, #ffffff 0%, #f3f8ff 100%);
+          box-shadow: 0 4px 12px rgba(15,45,85,.055), 0 12px 26px rgba(15,45,85,.045);
+          transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+        }
+        .dashboard-metric::after {
+          content: "";
+          position: absolute;
+          top: 0;
+          right: 0;
+          width: 92px;
+          height: 92px;
+          border-radius: 0 0 0 100%;
+          background: rgba(255,255,255,.42);
+          pointer-events: none;
+        }
+        .dashboard-metric:hover {
+          transform: translateY(-3px);
+          border-color: #9fc4ed;
+          box-shadow: 0 9px 20px rgba(11,99,206,.10), 0 18px 34px rgba(15,45,85,.075);
+        }
+        .dashboard-metric-top { color: #334e70; }
+        .dashboard-metric-icon {
+          width: 34px; height: 34px; border-radius: 10px;
+          background: #e4efff; color: #0759b5;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
+        }
+        .dashboard-metric > strong { color: #102b50; }
+        .metric-revenue {
+          border-top: 4px solid #0b63ce;
+          background: linear-gradient(145deg, #ffffff 0%, #edf5ff 100%);
+        }
+        .metric-revenue .dashboard-metric-icon { background: #dcecff; color: #0759b5; }
+        .metric-profit {
+          border-top: 4px solid #159653;
+          background: linear-gradient(145deg, #ffffff 0%, #effbf4 100%);
+        }
+        .metric-profit .dashboard-metric-icon { background: #d9f5e4; color: #12804a; }
+        .metric-products {
+          border-top: 4px solid #7c3aed;
+          background: linear-gradient(145deg, #ffffff 0%, #f5f1ff 100%);
+        }
+        .metric-products .dashboard-metric-icon { background: #ebe3ff; color: #6d28d9; }
+        .dashboard-metric a, .dashboard-text-link { color: #0759b5; }
+        .dashboard-panel {
+          border-color: #cbdcf0;
+          border-radius: 15px;
+          background: linear-gradient(155deg, #ffffff 0%, #f8fbff 100%);
+          box-shadow: 0 4px 12px rgba(15,45,85,.05), 0 12px 26px rgba(15,45,85,.04);
+          transition: border-color 220ms ease, box-shadow 220ms ease;
+        }
+        .dashboard-panel:hover {
+          border-color: #b4cce8;
+          box-shadow: 0 8px 20px rgba(15,45,85,.075);
+        }
+        .dashboard-panel-heading h2 { color: #15365e; }
+        .dashboard-table th {
+          color: #24486f;
+          background: #eaf2fc;
+          border-bottom-color: #cbdcf0;
+        }
+        .dashboard-table td { border-bottom-color: #e7eef7; }
+        .dashboard-table tbody tr { transition: background-color 160ms ease; }
+        .dashboard-table tbody tr:hover { background: #f0f6ff; }
+        .dashboard-sale-row {
+          border-bottom-color: #e5edf7;
+          transition: background-color 160ms ease, padding 160ms ease;
+        }
+        .dashboard-sale-row:hover {
+          background: #f0f6ff;
+          padding-left: 8px;
+          padding-right: 8px;
+          border-radius: 8px;
+        }
+        .dashboard-sale-main strong { color: #0759b5; }
+        .dashboard-alert {
+          box-shadow: 0 5px 16px rgba(154,52,18,.06);
+        }
+        .dashboard-footer { color: #647b98; }
+        @media (max-width: 1100px) {
+          .dashboard-metric:hover, .dashboard-panel:hover { transform: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .dashboard-heading, .dashboard-metric, .dashboard-panel,
+          .dashboard-table tbody tr, .dashboard-sale-row { transition: none; }
+        }
+
       `}</style>
     </main>
   );
