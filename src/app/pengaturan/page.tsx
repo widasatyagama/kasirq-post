@@ -175,7 +175,6 @@ export default function PengaturanPage() {
       const data = backup.data;
       const products = Array.isArray(data.products) ? data.products : [];
       const sales = Array.isArray(data.sales) ? data.sales : [];
-      const debts = Array.isArray(data.debts) ? data.debts : [];
       const finances = Array.isArray(data.finances) ? data.finances : [];
       const customers = Array.isArray(data.customers) ? data.customers : [];
       const suppliers = Array.isArray(data.suppliers) ? data.suppliers : [];
