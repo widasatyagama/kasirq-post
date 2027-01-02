@@ -6,8 +6,8 @@
   --tw-border: #E2E8F0;          /* Warna border halaman */
   --tw-text: #1E293B;            /* Warna teks utama gelap */
   --tw-muted: #64748B;           /* Warna teks sekunder/muted */
-  --tw-primary: #8B5CF6;         /* Warna utama Ungu Gradasi Modern */
-  --tw-primary-hover: #7C3AED;   /* Warna hover Ungu */
+  --tw-primary: #0B63CE;         /* Warna utama KasirQ */
+  --tw-primary-hover: #0756B5;   /* Warna hover KasirQ */
 }
 
 * {
@@ -245,7 +245,7 @@ input, select, textarea {
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: #8B5CF6;
+  border-color: #0B63CE;
 }
 
 /* ========================================================
@@ -493,4 +493,72 @@ html.kasirq-hard-reset-loading::after {
 
 @media (prefers-reduced-motion: reduce) {
   .kasirq-page-loading span { animation-duration: 2.5s; }
+}
+
+
+/* ========================================================
+   KASIRQ SHARED CARD & TABLE BASELINE
+   Dipakai lintas modul tanpa mengubah struktur atau perilaku JSX.
+   ======================================================== */
+:root {
+  --kasirq-navy: #0B1730;
+  --kasirq-primary: #0B63CE;
+  --kasirq-accent: #0284C7;
+  --kasirq-surface: #FFFFFF;
+  --kasirq-page: #F1F5F9;
+  --kasirq-border: #E2E8F0;
+  --kasirq-text: #1E293B;
+  --kasirq-muted: #64748B;
+}
+
+.tw-main .tw-card {
+  background-color: var(--kasirq-surface);
+  border: 1px solid var(--kasirq-border);
+  border-radius: 12px;
+  color: var(--kasirq-text);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.045);
+}
+
+.tw-main .tw-card-title {
+  color: var(--kasirq-navy);
+  font-weight: 700;
+}
+
+.tw-main .tw-card table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--kasirq-text);
+}
+
+.tw-main .tw-card table thead th {
+  background-color: #F1F5F9;
+  color: var(--kasirq-navy);
+  font-weight: 700;
+  border-bottom: 1px solid #CBD5E1;
+}
+
+.tw-main .tw-card table th,
+.tw-main .tw-card table td {
+  vertical-align: middle;
+}
+
+.tw-main .tw-card table tbody tr {
+  transition: background-color 140ms ease;
+}
+
+.tw-main .tw-card table tbody tr:hover {
+  background-color: #F8FAFC;
+}
+
+@media (max-width: 768px) {
+  .tw-main .tw-card {
+    border-radius: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-main .tw-card table tbody tr {
+    transition: none;
+  }
 }
