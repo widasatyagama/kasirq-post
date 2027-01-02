@@ -27,7 +27,7 @@ export default function PengaturanPage() {
   };
   const [storeName, setStoreName] = useState("KASIRQ STORE");
   const [appName, setAppName] = useState("KasirQ Retail Management");
-  const [appTagline, setAppTagline] = useState("SISTEM KASIR PINTAR");
+  const [appTagline, setAppTagline] = useState("SMART RETAIL MANAGEMENT");
   const [storeAddress, setStoreAddress] = useState("Jl. Gatot Subroto No. 88, Solo");
   const [storePhone, setStorePhone] = useState("081234567890");
   const [thermalSize, setThermalSize] = useState("80 mm (Standar POS)");
@@ -51,7 +51,8 @@ export default function PengaturanPage() {
     const savedApp = localStorage.getItem("tw_app_name");
     if (savedApp) setAppName(savedApp);
     const savedTagline = localStorage.getItem("tw_app_tagline");
-    if (savedTagline !== null) setAppTagline(savedTagline);
+    if (savedTagline !== null && savedTagline.trim() !== "" && savedTagline !== "SISTEM KASIR PINTAR") setAppTagline(savedTagline);
+    else setAppTagline("SMART RETAIL MANAGEMENT");
 
     const savedAddress = localStorage.getItem("tw_store_address");
     if (savedAddress) setStoreAddress(savedAddress);
