@@ -215,6 +215,24 @@ export default function PengaturanPage() {
 
       const workbook = XLSX.utils.book_new();
       const addSheet = (name: string, rows: any[][]) => XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), name);
+      const addRawBackupSheet = (name: string, rows: any[]) => {
+        const headers = rows.length ? Object.keys(rows[0]) : ["(kosong)"];
+        addSheet(name, [headers, ...rows.map((row: any) => headers.map((key) => {
+          const value = row[key];
+          return value !== null && typeof value === "object" ? JSON.stringify(value) : value ?? "";
+        }))]);
+      };
+      addRawBackupSheet("Backup_Produk", products);
+      addRawBackupSheet("Backup_Penjualan", sales);
+      addRawBackupSheet("Backup_Pelanggan", customers);
+      addRawBackupSheet("Backup_Supplier", suppliers);
+      addRawBackupSheet("Backup_Keuangan", finances);
+      addRawBackupSheet("Backup_Kategori", categories);
+      addRawBackupSheet("Backup_MutasiStok", stockMovements);
+      addRawBackupSheet("Backup_Pembelian", purchases);
+      addRawBackupSheet("Backup_ItemPembelian", purchaseItems);
+      addRawBackupSheet("Backup_Piutang", debts);
+      addRawBackupSheet("Backup_RelasiSupplierSKU", supplierProducts);
       const lastRow = "1048576";
 
       addSheet("Ringkasan_Dashboard", [
