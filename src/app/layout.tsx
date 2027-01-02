@@ -59,32 +59,16 @@ export default function RootLayout({
   const noticeId = useRef(0);
   const pathname = usePathname();
   const [isPageLoading, setIsPageLoading] = useState(false);
-  const pageLoadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pageLoadFallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const routeLoadingRef = useRef(false);
-  const pendingApiReadsRef = useRef(0);
-
-  const finishPageLoadingWhenIdle = () => {
-    if (!routeLoadingRef.current || pendingApiReadsRef.current > 0) return;
-    if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
-    pageLoadTimer.current = setTimeout(() => {
-      if (pendingApiReadsRef.current === 0) {
-        routeLoadingRef.current = false;
-        if (pageLoadFallbackTimer.current) clearTimeout(pageLoadFallbackTimer.current);
-        setIsPageLoading(false);
-      }
-    }, 180);
-  };
 
   const startPageLoading = () => {
     routeLoadingRef.current = true;
     setIsPageLoading(true);
-    if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
     if (pageLoadFallbackTimer.current) clearTimeout(pageLoadFallbackTimer.current);
     pageLoadFallbackTimer.current = setTimeout(() => {
       routeLoadingRef.current = false;
-      pendingApiReadsRef.current = 0;
       setIsPageLoading(false);
     }, 12000);
   };
@@ -121,8 +105,13 @@ export default function RootLayout({
   }, [appName, storeName]);
 
   useEffect(() => {
-    // Keep the progress indicator until the new module's initial API reads settle.
-    finishPageLoadingWhenIdle();
+    // Pathname changes only after the destination route has committed to the DOM.
+    // Stop the transition at that point instead of waiting for unrelated background API reads.
+    if (!routeLoadingRef.current) return;
+    routeLoadingRef.current = false;
+    if (pageLoadFallbackTimer.current) clearTimeout(pageLoadFallbackTimer.current);
+    pageLoadFallbackTimer.current = null;
+    setIsPageLoading(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -166,12 +155,7 @@ export default function RootLayout({
       const method = (init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       const isApiRequest = url.includes("/api/");
-      const isApiRead = method === "GET" && isApiRequest && routeLoadingRef.current;
       const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(method) && isApiRequest && !url.includes("/api/auth/logout");
-      if (isApiRead) {
-        pendingApiReadsRef.current += 1;
-        if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
-      }
       try {
         const response = await originalFetch(input, init);
         if (isMutation) {
@@ -190,11 +174,6 @@ export default function RootLayout({
       } catch (error) {
         if (isMutation) window.dispatchEvent(new CustomEvent("kasirq:notice", { detail: { kind: "error", message: "Koneksi bermasalah. Data belum dapat dipastikan tersimpan." } }));
         throw error;
-      } finally {
-        if (isApiRead) {
-          pendingApiReadsRef.current = Math.max(0, pendingApiReadsRef.current - 1);
-          finishPageLoadingWhenIdle();
-        }
       }
     };
     window.fetch = wrappedFetch;
@@ -240,7 +219,6 @@ export default function RootLayout({
     return () => {
       window.removeEventListener("kasirq:notice", handleNotice);
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
-      if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
       if (pageLoadFallbackTimer.current) clearTimeout(pageLoadFallbackTimer.current);
       if (window.fetch === wrappedFetch) window.fetch = originalFetch;
       window.alert = originalAlert;
