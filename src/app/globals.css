@@ -575,3 +575,126 @@ html.kasirq-hard-reset-loading::after {
     transition: none;
   }
 }
+
+
+/* ========================================================
+   RESPONSIVE FOUNDATION — desktop, tablet, mobile
+   Struktur utama: sidebar desktop / navigasi atas pada mobile.
+   ======================================================== */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { min-width: 320px; }
+button, input, select, textarea { max-width: 100%; }
+img, video, canvas, svg { max-width: 100%; }
+.tw-dashboard { min-width: 0; }
+.tw-sidebar-shell { width: 260px !important; }
+.tw-content-shell { min-width: 0; width: calc(100% - 260px); }
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  .tw-sidebar-shell { width: 224px !important; }
+  .tw-sidebar-shell .tw-sidebar { width: 224px !important; padding: 12px 10px !important; }
+  .tw-content-shell { margin-left: 224px !important; width: calc(100% - 224px); }
+  .tw-sidebar-shell .tw-nav-link { gap: 8px; padding-left: 8px !important; padding-right: 8px !important; font-size: .78rem !important; }
+  .tw-content { padding: 18px; }
+}
+
+@media (max-width: 768px) {
+  .tw-dashboard { display: flex; flex-direction: column; min-height: 100vh; }
+  .tw-sidebar-shell {
+    position: sticky !important;
+    inset: 0 0 auto 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: 42vh;
+    z-index: 1000;
+    overflow: visible !important;
+  }
+  .tw-sidebar-shell .tw-sidebar {
+    width: 100% !important;
+    height: auto !important;
+    max-height: 42vh;
+    overflow-y: auto !important;
+    padding: 8px 12px !important;
+  }
+  .tw-sidebar-shell .tw-sidebar > div:first-child { min-width: 0; }
+  .tw-sidebar-shell .tw-brand { min-width: 0; margin-bottom: 6px; }
+  .tw-sidebar-shell .tw-brand-copy { min-width: 0; }
+  .tw-sidebar-shell .tw-brand-copy strong,
+  .tw-sidebar-shell .tw-brand-copy small { overflow-wrap: anywhere; }
+  .tw-sidebar-shell .tw-nav {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap;
+    gap: 6px !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    padding: 3px 0 7px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .tw-sidebar-shell .tw-nav-label { display: none; }
+  .tw-sidebar-shell .tw-nav-link {
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 8px 10px !important;
+    font-size: .78rem !important;
+  }
+  .tw-sidebar-shell .tw-sidebar-bottom { display: none; }
+  .tw-content-shell {
+    width: 100% !important;
+    margin-left: 0 !important;
+    min-width: 0;
+  }
+  .tw-main { width: 100%; min-width: 0; }
+  .tw-topbar { min-height: 48px; height: auto; padding: 9px 12px; gap: 8px; flex-wrap: wrap; }
+  .tw-content { padding: 12px; min-width: 0; }
+  .tw-main .tw-card { min-width: 0; max-width: 100%; padding: 12px; }
+  .tw-main .tw-card table { min-width: 620px; }
+  .tw-main .tw-card:has(table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tw-main input, .tw-main select, .tw-main textarea { min-width: 0; max-width: 100%; }
+  .tw-main button { touch-action: manipulation; }
+  .dashboard-heading { margin: 12px 12px 0 !important; padding: 14px !important; flex-wrap: wrap; }
+  .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; padding: 12px 12px 0 !important; }
+  .dashboard-lower-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; padding: 12px 12px 0 !important; }
+  .dashboard-footer { padding: 12px; gap: 6px; flex-wrap: wrap; }
+  .kasirq-page-loading.kasirq-app-loading { left: 0; width: 100vw; }
+  html.kasirq-hard-reset-loading::before { left: 0; }
+  html.kasirq-hard-reset-loading::after { left: 0; }
+}
+
+@media (max-width: 480px) {
+  .tw-sidebar-shell .tw-sidebar { padding: 7px 9px !important; }
+  .tw-sidebar-shell .tw-brand { gap: 8px; }
+  .tw-sidebar-shell .tw-brand svg { flex-shrink: 0; }
+  .tw-content { padding: 10px !important; }
+  .tw-main .tw-card { padding: 10px; border-radius: 9px; }
+  .dashboard-heading { align-items: flex-start !important; }
+  .dashboard-heading h1 { font-size: 1.05rem !important; }
+  .dashboard-clock { flex-wrap: wrap; gap: 5px !important; white-space: normal !important; }
+  .dashboard-metrics { grid-template-columns: minmax(0, 1fr) !important; }
+  .dashboard-panel { padding: 12px !important; }
+  .dashboard-panel-heading { flex-wrap: wrap; }
+  .dashboard-sale-row { flex-wrap: wrap; }
+  .dashboard-sale-total { margin-left: auto; }
+  div[role="dialog"], [aria-modal="true"] { max-width: calc(100vw - 20px); }
+}
+
+@media (max-width: 360px) {
+  .tw-sidebar-shell .tw-nav-link { padding: 7px 8px !important; font-size: .72rem !important; }
+  .tw-content { padding: 8px !important; }
+  .dashboard-metric { padding: 13px !important; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 900px) {
+  .tw-sidebar-shell { max-height: 34vh; }
+  .tw-sidebar-shell .tw-sidebar { max-height: 34vh; }
+  .tw-sidebar-shell .tw-nav { padding-bottom: 3px; }
+}
+
+/* Safe-area support for iOS devices with display cutouts. */
+@supports (padding: max(0px)) {
+  @media (max-width: 768px) {
+    .tw-sidebar-shell .tw-sidebar { padding-left: max(9px, env(safe-area-inset-left)) !important; padding-right: max(9px, env(safe-area-inset-right)) !important; }
+    .tw-content { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  }
+}
