@@ -130,17 +130,6 @@ export default function PenjualanPage() {
   return (
     <div className="tw-main" style={{ animation: "fadeIn 0.3s ease-in-out", width: "100%", boxSizing: "border-box" }}>
       
-      {/* TOPBAR DENGAN CARD HEADER SOLID ELEGAN */}
-      <header className="tw-topbar" style={{ background: "transparent", borderBottom: "none", padding: "16px 24px 0 24px" }}>
-        <div className="tw-header-card" style={{ width: "100%", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "10px", padding: "12px 20px", boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div className="tw-breadcrumb">
-            <strong style={{ color: "#0F172A", fontSize: "0.95rem", fontWeight: "700" }}>PENJUALAN &amp; STATUS NOTA</strong>
-          </div>
-          <div className="tw-topbar-right" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-</div>
-        </div>
-      </header>
-
       <div className="tw-content" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "20px" }}>
         
         {/* KARTU REKAPITULASI PENJUALAN */}
