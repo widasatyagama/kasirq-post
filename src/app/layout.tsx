@@ -1,7 +1,7 @@
 "use client";
 
 import "./globals.css";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -52,7 +52,17 @@ export default function RootLayout({
   const [storeName, setStoreName] = useState("KASIRQ STORE");
   const [isOnline, setIsOnline] = useState(true);
   const [features, setFeatures] = useState<FeatureSettings>(DEFAULT_FEATURES);
+  const [notice, setNotice] = useState<{ id: number; kind: "success" | "error"; message: string } | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noticeId = useRef(0);
   const pathname = usePathname();
+
+  const showNotice = (kind: "success" | "error", message: string) => {
+    noticeId.current += 1;
+    setNotice({ id: noticeId.current, kind, message });
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), 5000);
+  };
 
   const loadSettingsAndFeatures = () => {
     const savedStore = localStorage.getItem("tw_store_name");
@@ -69,6 +79,46 @@ export default function RootLayout({
   };
 
   useEffect(() => {
+    const handleNotice = (event: Event) => {
+      const detail = (event as CustomEvent<{ kind: "success" | "error"; message: string }>).detail;
+      if (detail?.message) showNotice(detail.kind, detail.message);
+    };
+    window.addEventListener("kasirq:notice", handleNotice);
+
+    const originalFetch = window.fetch.bind(window);
+    const wrappedFetch: typeof window.fetch = async (input, init) => {
+      const method = (init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(method) && url.includes("/api/") && !url.includes("/api/auth/logout");
+      try {
+        const response = await originalFetch(input, init);
+        if (isMutation) {
+          const payload = await response.clone().json().catch(() => null);
+          const failed = !response.ok || payload?.success === false;
+          const message = failed
+            ? (typeof payload?.error === "string" ? payload.error : "Permintaan tidak berhasil. Periksa data dan coba kembali.")
+            : (typeof payload?.message === "string" ? payload.message :
+              url.includes("/api/purchases") ? "Pembelian berhasil dicatat dan stok telah diperbarui." :
+              method === "POST" ? "Data berhasil disimpan." :
+              method === "PUT" ? "Perubahan berhasil disimpan." :
+              method === "PATCH" ? "Perubahan berhasil diperbarui." : "Data berhasil dihapus.");
+          window.dispatchEvent(new CustomEvent("kasirq:notice", { detail: { kind: failed ? "error" : "success", message } }));
+        }
+        return response;
+      } catch (error) {
+        if (isMutation) window.dispatchEvent(new CustomEvent("kasirq:notice", { detail: { kind: "error", message: "Koneksi bermasalah. Data belum dapat dipastikan tersimpan." } }));
+        throw error;
+      }
+    };
+    window.fetch = wrappedFetch;
+
+    const originalAlert = window.alert.bind(window);
+    window.alert = (message?: unknown) => {
+      const text = String(message ?? "").trim();
+      if (text) window.dispatchEvent(new CustomEvent("kasirq:notice", { detail: { kind: /gagal|belum|tidak dapat|wajib|harus|duplikat|ditolak|kurang/i.test(text) ? "error" : "success", message: text } }));
+      else originalAlert(message as string);
+    };
+
     loadSettingsAndFeatures();
 
     // Prevent mouse-wheel and arrow keys from changing focused numeric fields.
@@ -101,6 +151,10 @@ export default function RootLayout({
     window.addEventListener("offline", handleOffline);
 
     return () => {
+      window.removeEventListener("kasirq:notice", handleNotice);
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+      if (window.fetch === wrappedFetch) window.fetch = originalFetch;
+      window.alert = originalAlert;
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
@@ -124,6 +178,13 @@ export default function RootLayout({
         <meta name="theme-color" content="#060911" />
       </head>
       <body>
+        {notice && (
+          <div key={notice.id} role={notice.kind === "error" ? "alert" : "status"} aria-live="polite" style={{ position: "fixed", top: 18, right: 20, zIndex: 5000, width: "min(420px, calc(100vw - 32px))", padding: "14px 16px", borderRadius: 10, border: `1px solid ${notice.kind === "error" ? "#FCA5A5" : "#86EFAC"}`, background: notice.kind === "error" ? "#FEF2F2" : "#F0FDF4", color: notice.kind === "error" ? "#991B1B" : "#166534", boxShadow: "0 10px 30px rgba(15,23,42,.16)", display: "flex", alignItems: "flex-start", gap: 10, fontSize: "0.9rem", fontWeight: 600 }}>
+            <span aria-hidden="true" style={{ fontSize: "1.05rem", lineHeight: 1 }}>{notice.kind === "error" ? "✕" : "✓"}</span>
+            <span style={{ flex: 1, lineHeight: 1.45 }}>{notice.message}</span>
+            <button type="button" onClick={() => setNotice(null)} aria-label="Tutup pemberitahuan" style={{ border: 0, background: "transparent", color: "inherit", cursor: "pointer", fontSize: "1rem", lineHeight: 1 }}>×</button>
+          </div>
+        )}
         {pathname === "/login" || pathname === "/setup" ? children : (
         <div className="tw-dashboard" style={{ display: "flex", position: "relative", minHeight: "100vh", overflowX: "hidden" }}>
           
