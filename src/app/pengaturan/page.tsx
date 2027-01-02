@@ -37,6 +37,10 @@ export default function PengaturanPage() {
   const [ppnValue, setPpnValue] = useState(11);
   const [pphActive, setPphActive] = useState(false);
   const loadingReset = false;
+  const [backupProof, setBackupProof] = useState<{ createdAt: string; checksum: string; proof: string } | null>(null);
+  const [resetOwnerId, setResetOwnerId] = useState("");
+  const [resetOwnerPassword, setResetOwnerPassword] = useState("");
+  const [resettingScopedData, setResettingScopedData] = useState(false);
 
   // State Pengaturan Toggle Fitur
   const [features, setFeatures] = useState<FeatureSettings>(DEFAULT_FEATURES);
@@ -158,6 +162,10 @@ export default function PengaturanPage() {
         const result = await response.json().catch(() => ({}));
         throw new Error(result.error || "Backup database gagal dibuat.");
       }
+      const proof = response.headers.get("X-Backup-Proof");
+      const createdAt = response.headers.get("X-Backup-Created-At");
+      const checksum = response.headers.get("X-Backup-SHA256");
+      if (!proof || !createdAt || !checksum) throw new Error("Backup berhasil diunduh tetapi bukti validasi tidak tersedia. Reset tetap terkunci.");
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -167,7 +175,8 @@ export default function PengaturanPage() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setMessage("Backup database berhasil diunduh.");
+      setBackupProof({ createdAt, checksum, proof });
+      setMessage("Backup database berhasil diunduh dan tervalidasi. Reset terbuka untuk ruang lingkup yang ditentukan.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Backup database gagal.");
     }
@@ -181,6 +190,10 @@ export default function PengaturanPage() {
         const result = await response.json().catch(() => ({}));
         throw new Error(result.error || "Data database gagal dimuat untuk export.");
       }
+      const backupProofHeader = response.headers.get("X-Backup-Proof");
+      const backupCreatedAt = response.headers.get("X-Backup-Created-At");
+      const backupChecksum = response.headers.get("X-Backup-SHA256");
+      if (!backupProofHeader || !backupCreatedAt || !backupChecksum) throw new Error("Bukti validasi backup tidak tersedia. Export Excel dibatalkan.");
       const backup = await response.json();
       if (backup?.format !== "kasirq-database-backup" || !backup?.data) {
         throw new Error("Format backup database tidak dikenali. Export dibatalkan.");
@@ -293,16 +306,50 @@ export default function PengaturanPage() {
       ]);
 
       XLSX.writeFile(workbook, `Laporan_Database_KasirQ_${Date.now()}.xlsx`);
-      setMessage("Export Excel berhasil dibuat dari data database terbaru.");
+      setBackupProof({ createdAt: backupCreatedAt, checksum: backupChecksum, proof: backupProofHeader });
+      setMessage("Backup Excel berhasil dibuat dari database terbaru dan tervalidasi. Reset terbuka untuk ruang lingkup yang ditentukan.");
     } catch (error) {
       console.error("KasirQ Excel export failed", error);
       setMessage(error instanceof Error ? error.message : "Gagal melakukan export database ke Excel.");
     }
   };
 
-  // Full reset is disabled. SKU, stock, sales and financial records must not be deleted.
-  const handleFullReset = () => {
-    alert("Full Reset dinonaktifkan untuk melindungi SKU, stok, dan riwayat transaksi. Gunakan proses arsip dan koreksi data yang dapat diaudit.");
+  const handleScopedReset = async () => {
+    if (!backupProof) {
+      setMessage("Reset terkunci. Buat Backup Database atau Backup Excel terlebih dahulu.");
+      return;
+    }
+    if (!resetOwnerId.trim() || !resetOwnerPassword) {
+      setMessage("ID Owner dan password wajib diisi untuk konfirmasi reset.");
+      return;
+    }
+    if (!window.confirm("Konfirmasi 1 dari 2: hanya data Penjualan, Pelanggan, Supplier, dan hubungan Supplier-Produk yang akan dikosongkan. Seluruh 242 SKU, harga, stok, kategori, keuangan, mutasi stok, pembelian, piutang, dan pengaturan dipertahankan. Lanjutkan?")) return;
+    if (!window.confirm("Konfirmasi 2 dari 2: jalankan reset terbatas sekarang? Tindakan ini tidak dapat dibatalkan.")) return;
+
+    setResettingScopedData(true);
+    try {
+      const response = await fetch("/api/system/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scope: "sales_customers_suppliers",
+          ownerId: resetOwnerId.trim(),
+          password: resetOwnerPassword,
+          backupCreatedAt: backupProof.createdAt,
+          backupChecksum: backupProof.checksum,
+          backupProof: backupProof.proof,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true) throw new Error(result.error || "Reset gagal. Data belum dapat dipastikan berubah.");
+      setBackupProof(null);
+      setResetOwnerPassword("");
+      setMessage(result.message || "Reset data terbatas berhasil.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Reset gagal diproses.");
+    } finally {
+      setResettingScopedData(false);
+    }
   };
 
   const featureList: { key: keyof FeatureSettings; title: string; desc: string }[] = [
@@ -576,25 +623,22 @@ export default function PengaturanPage() {
             <p style={{ fontSize: "0.8rem", color: "#64748B", fontWeight: "500", marginBottom: "14px" }}>
               Setiap reset memiliki ruang lingkup sendiri. Master SKU dan data produk tidak ikut dihapus oleh reset operasional.
             </p>
-            {[
-              ["Reset Data Input", "Mengosongkan catatan operasional yang dipilih; master SKU, kategori, dan identitas produk dipertahankan."],
-              ["Reset Piutang", "Khusus saldo, catatan piutang, dan pembayaran terkait; tidak menghapus transaksi penjualan."],
-              ["Reset Penjualan", "Khusus riwayat penjualan beserta koreksi stok, piutang, dan arus kas yang terkait."],
-              ["Reset Pembelian", "Khusus riwayat pembelian dan mutasi stok/keuangan yang terkait."],
-              ["Reset Keuangan", "Khusus catatan keuangan; tidak mengubah SKU, pelanggan, supplier, atau stok."],
-              ["Reset Operasional Menyeluruh", "Tingkat tertinggi untuk memulai ulang data operasional. Master SKU tetap dilindungi; wajib backup dan audit dampak."],
-            ].map(([title, description]) => (
-              <div key={title} style={{ padding: "12px 0", borderTop: "1px solid #E2E8F0" }}>
-                <div style={{ color: "#0F172A", fontWeight: 600, fontSize: "0.85rem" }}>{title}</div>
-                <p style={{ color: "#64748B", fontSize: "0.75rem", margin: "4px 0 8px" }}>{description}</p>
-                <button type="button" disabled style={{ width: "100%", padding: "9px", borderRadius: "8px", border: "1px solid #CBD5E1", background: "#F1F5F9", color: "#64748B", fontWeight: 600, cursor: "not-allowed" }}>
-                  Menunggu backup dan audit dampak
-                </button>
-              </div>
-            ))}
-            <p style={{ color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: "8px", padding: "10px", fontSize: "0.75rem", marginTop: "12px" }}>
-              Reset belum dapat dijalankan sebelum backup yang dapat dipulihkan terverifikasi dan hubungan transaksi antar-modul siap diaudit. Reset tidak meminta login; penguncian saat ini semata-mata untuk mencegah kerusakan data lintas modul.
-            </p>
+            <div style={{ padding: "12px 0", borderTop: "1px solid #E2E8F0" }}>
+              <div style={{ color: "#0F172A", fontWeight: 700, fontSize: "0.88rem" }}>Reset Penjualan, Pelanggan &amp; Supplier</div>
+              <p style={{ color: "#64748B", fontSize: "0.75rem", margin: "5px 0 10px" }}>
+                Hanya tiga kelompok data ini beserta hubungan Supplier-Produk yang dihapus. SKU, harga beli/retail/grosir, stok, kategori, keuangan, mutasi stok, pembelian, piutang, dan akun Owner tidak disentuh.
+              </p>
+              <label style={{ display: "block", color: "#334155", fontSize: "0.78rem", fontWeight: 600, marginBottom: 5 }}>ID Owner</label>
+              <input value={resetOwnerId} onChange={e => setResetOwnerId(e.target.value)} maxLength={32} autoComplete="username" placeholder="Masukkan ID Owner" style={{ width: "100%", padding: 9, border: "1px solid #CBD5E1", borderRadius: 7, marginBottom: 9 }} />
+              <label style={{ display: "block", color: "#334155", fontSize: "0.78rem", fontWeight: 600, marginBottom: 5 }}>Password Owner</label>
+              <input type="password" value={resetOwnerPassword} onChange={e => setResetOwnerPassword(e.target.value)} maxLength={4} autoComplete="current-password" placeholder="Masukkan password Owner" style={{ width: "100%", padding: 9, border: "1px solid #CBD5E1", borderRadius: 7, marginBottom: 10 }} />
+              <button type="button" onClick={handleScopedReset} disabled={!backupProof || resettingScopedData || !resetOwnerId.trim() || !resetOwnerPassword} style={{ width: "100%", padding: "10px", borderRadius: 8, border: 0, background: !backupProof || resettingScopedData ? "#94A3B8" : "#B91C1C", color: "#FFFFFF", fontWeight: 700, cursor: !backupProof || resettingScopedData ? "not-allowed" : "pointer" }}>
+                {resettingScopedData ? "Memproses Reset..." : backupProof ? "Reset Penjualan, Pelanggan & Supplier" : "Backup terlebih dahulu untuk membuka Reset"}
+              </button>
+              <p style={{ color: backupProof ? "#047857" : "#92400E", background: backupProof ? "#ECFDF5" : "#FFFBEB", border: `1px solid ${backupProof ? "#A7F3D0" : "#FDE68A"}`, borderRadius: 8, padding: 9, fontSize: "0.72rem", marginTop: 10 }}>
+                {backupProof ? "Backup berhasil diverifikasi. Reset tersedia setelah ID dan password Owner diisi." : "Reset terkunci sampai Backup Database atau Backup Excel berhasil dibuat dan bukti backup tervalidasi."}
+              </p>
+            </div>
           </div>
 
         </div>
