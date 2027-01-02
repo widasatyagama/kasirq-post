@@ -285,7 +285,7 @@ export default function RootLayout({
           {/* SIDEBAR / NAVIGASI KIRI */}
           <div
             id="kasirq-primary-sidebar"
-            className={`tw-sidebar-shell${isMobileSidebarOpen ? " is-mobile-open" : ""}`
+            className={`tw-sidebar-shell${isMobileSidebarOpen ? " is-mobile-open" : ""}`}
             style={{
               width: "260px",
               position: "fixed",
