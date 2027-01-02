@@ -50,6 +50,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const [storeName, setStoreName] = useState("KASIRQ STORE");
+  const [appTagline, setAppTagline] = useState("SISTEM KASIR PINTAR");
   const [isOnline, setIsOnline] = useState(true);
   const [features, setFeatures] = useState<FeatureSettings>(DEFAULT_FEATURES);
   const [notice, setNotice] = useState<{ id: number; kind: "success" | "error"; message: string } | null>(null);
@@ -67,6 +68,8 @@ export default function RootLayout({
   const loadSettingsAndFeatures = () => {
     const savedStore = localStorage.getItem("tw_store_name");
     if (savedStore) setStoreName(savedStore);
+    const savedTagline = localStorage.getItem("tw_app_tagline");
+    if (savedTagline !== null) setAppTagline(savedTagline);
 
     const savedFeatures = localStorage.getItem("kasirq_features");
     if (savedFeatures) {
@@ -240,7 +243,7 @@ export default function RootLayout({
                     </div>
                     <span className="tw-brand-copy">
                       <strong style={{ fontSize: "0.85rem" }}>{storeName}</strong>
-                      <small style={{ fontSize: "0.65rem" }}>SISTEM KASIR PINTAR</small>
+                      <small style={{ fontSize: "0.65rem" }}>{appTagline}</small>
                     </span>
                   </Link>
 
