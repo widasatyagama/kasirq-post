@@ -248,6 +248,13 @@ export default function PengaturanPage() {
         ...purchaseItems.map((item: any) => [item.id, item.purchase_id, item.product_id, Number(item.quantity ?? 0), Number(item.unit_cost ?? 0), Number(item.subtotal ?? 0)]),
       ]);
 
+      const supplierPayments = Array.isArray(data.supplierPayments) ? data.supplierPayments : [];
+      addSheet("Pembayaran_Supplier", [
+        ["RIWAYAT PEMBAYARAN SUPPLIER"],
+        ["ID Pembayaran", "ID Pembelian", "Nominal", "Metode", "Tanggal", "Catatan"],
+        ...supplierPayments.map((payment: any) => [payment.id, payment.purchase_id, Number(payment.amount ?? 0), payment.payment_method, payment.paid_at, payment.note]),
+      ]);
+
       addSheet("Mutasi_Stok", [
         ["RIWAYAT MUTASI STOK"],
         ["ID Mutasi", "SKU", "Jenis", "Jumlah (+/-)", "Sumber", "ID Sumber", "Catatan", "Tanggal"],
@@ -286,11 +293,10 @@ export default function PengaturanPage() {
   };
 
   const featureList: { key: keyof FeatureSettings; title: string; desc: string }[] = [
-    { key: "barang", title: "Modul Barang (Inventaris)", desc: "Monitoring saldo stok barang real-time" },
+    { key: "barang", title: "Modul Barang & Pembelian Supplier", desc: "Master inventaris, barang masuk, dan pencatatan pembayaran supplier" },
     { key: "kodeBarang", title: "Modul Kode Barang (SKU)", desc: "Katalog master data SKU dan penetapan harga" },
     { key: "pelanggan", title: "Modul Pelanggan", desc: "Manajemen database pelanggan & member" },
     { key: "supplier", title: "Modul Supplier", desc: "Database pemasok/supplier toko" },
-    { key: "pembelian", title: "Modul Pembelian Supplier", desc: "Pencatatan barang masuk dan pembayaran supplier (Tunai/Tempo)" },
     { key: "penjualan", title: "Modul Penjualan & Laporan", desc: "Laporan riwayat transaksi penjualan" },
     { key: "keuangan", title: "Modul Keuangan", desc: "Catatan arus kas, pemasukan, dan pengeluaran" },
   ];
