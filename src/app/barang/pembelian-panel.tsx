@@ -138,14 +138,11 @@ export function PembelianPanel() {
   };
 
   return (
-    <section className="tw-main" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
-      <header style={{ padding: "2px 0 0", background: "transparent", border: 0 }}>
-        <h1 style={{ margin: 0, color: "#0F172A", fontSize: "1.2rem", fontWeight: 750, letterSpacing: "0.02em" }}>BARANG</h1>
-      </header>
+    <section className="tw-main" style={{ padding: "12px 20px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
 
       {(error || message) && <div role="status" style={{ padding: 12, borderRadius: 8, background: error ? "#FEF2F2" : "#ECFDF5", color: error ? "#991B1B" : "#065F46", border: `1px solid ${error ? "#FECACA" : "#A7F3D0"}` }}>{error || message}</div>}
 
-      <form onSubmit={submit} className="tw-card" style={{ padding: 18, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 10, display: "flex", flexDirection: "column", gap: 14 }}>
+      <form onSubmit={submit} className="tw-card" style={{ padding: 16, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 10, display: "flex", flexDirection: "column", gap: 12 }}>
         <h2 style={{ margin: 0, fontSize: "1rem", color: "#0F172A", fontWeight: 700 }}>INPUT PEMBELIAN</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 }}>
           <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: "0.82rem", color: "#334155" }}>Nomor invoice (opsional)
@@ -204,7 +201,7 @@ export function PembelianPanel() {
         <button type="submit" disabled={saving || loading || products.length === 0 || (Boolean(supplierId) && (!supplierLinksLoaded || linkedSkuCodes.length === 0))} style={{ padding: 12, border: 0, borderRadius: 8, background: saving || loading || products.length === 0 || (Boolean(supplierId) && (!supplierLinksLoaded || linkedSkuCodes.length === 0)) ? "#94A3B8" : "#059669", color: "#fff", fontWeight: 700, cursor: saving ? "wait" : "pointer" }}>{saving ? "Menyimpan..." : "Simpan Pembelian & Tambah Stok"}</button>
       </form>
 
-      <section className="tw-card" style={{ padding: 18, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 10 }}>
+      <section className="tw-card" style={{ padding: 16, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 10 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12 }}>
           <h2 style={{ margin: 0, fontSize: "1rem", color: "#0F172A", fontWeight: 700 }}>RIWAYAT PEMBELIAN</h2>
           <button type="button" onClick={() => void loadData()} style={{ padding: "7px 11px", border: "1px solid #CBD5E1", borderRadius: 6, background: "#fff", color: "#334155" }}>Muat ulang</button>
