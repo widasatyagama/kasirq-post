@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { Html5QrcodeScanner } from "html5-qrcode";
 
 export default function BarangPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -8,6 +9,8 @@ export default function BarangPage() {
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [isOnline, setIsOnline] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isBarcodeScanning, setIsBarcodeScanning] = useState(false);
+  const barcodeScannerRef = useRef<Html5QrcodeScanner | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editData, setEditData] = useState<any>(null);
   const [stockModalProduct, setStockModalProduct] = useState<any>(null);
@@ -59,6 +62,41 @@ export default function BarangPage() {
       window.removeEventListener("offline", handleOffline);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isBarcodeScanning) return;
+    let scanner: Html5QrcodeScanner | null = null;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled || !document.getElementById("reader-sku")) return;
+      try {
+        scanner = new Html5QrcodeScanner("reader-sku", {
+          fps: 12,
+          qrbox: { width: 260, height: 140 },
+          aspectRatio: 1.777,
+          rememberLastUsedCamera: true,
+        }, false);
+        barcodeScannerRef.current = scanner;
+        scanner.render((decodedText) => {
+          const scanned = decodedText.trim();
+          if (!scanned) return;
+          setSearchQuery(scanned);
+          setIsBarcodeScanning(false);
+          scanner?.clear().catch(() => {});
+          barcodeScannerRef.current = null;
+        }, () => {});
+      } catch {
+        setIsBarcodeScanning(false);
+        window.dispatchEvent(new CustomEvent("kasirq:notice", { detail: { kind: "error", message: "Kamera tidak dapat dibuka. Periksa izin kamera dan gunakan HTTPS." } }));
+      }
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (scanner) scanner.clear().catch(() => {});
+      barcodeScannerRef.current = null;
+    };
+  }, [isBarcodeScanning]);
 
   const handleOpenEdit = (prod: any) => {
     setEditData(prod);
@@ -213,16 +251,28 @@ export default function BarangPage() {
           
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
             <span style={{ fontSize: "1rem", color: "#0F172A", fontWeight: "600" }}>Daftar Inventaris Produk</span>
-            <input
-              type="text"
-              placeholder="Cari nama barang atau SKU..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ padding: "8px 12px", width: "260px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", fontSize: "0.85rem", color: "#0F172A", fontWeight: "500" }}
-            />
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <input
+                type="text"
+                placeholder="Cari nama barang atau SKU..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ padding: "8px 12px", width: "260px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", fontSize: "0.85rem", color: "#0F172A", fontWeight: "500" }}
+              />
+              <button type="button" onClick={() => setIsBarcodeScanning((active) => !active)} aria-expanded={isBarcodeScanning} style={{ padding: "8px 12px", border: "1px solid #0284C7", borderRadius: 8, background: isBarcodeScanning ? "#E0F2FE" : "#FFFFFF", color: "#0369A1", fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>
+                {isBarcodeScanning ? "Tutup Kamera" : "Scan Barcode Kamera"}
+              </button>
+            </div>
           </div>
 
-          <div style={{ overflowX: "auto", maxHeight: "500px", overflowY: "auto" }}>
+          {isBarcodeScanning && (
+            <div style={{ padding: 12, border: "1px solid #BAE6FD", borderRadius: 10, background: "#F0F9FF" }}>
+              <p style={{ margin: "0 0 8px", color: "#075985", fontSize: "0.8rem" }}>Arahkan kamera perangkat ke barcode. Izinkan akses kamera saat diminta. Fitur memerlukan HTTPS atau localhost.</p>
+              <div id="reader-sku" style={{ width: "100%", maxWidth: 480, margin: "0 auto" }} />
+            </div>
+          )}
+
+          <div style={{ overflowX: "auto", maxHeight: "500px", overflowY: "auto" }}
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", textAlign: "left" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #E2E8F0", color: "#334155" }}>
