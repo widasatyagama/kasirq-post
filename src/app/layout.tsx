@@ -50,7 +50,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const [storeName, setStoreName] = useState("KASIRQ STORE");
-  const [appTagline, setAppTagline] = useState("SISTEM KASIR PINTAR");
+  const [appTagline, setAppTagline] = useState("SMART RETAIL MANAGEMENT");
   const [isOnline, setIsOnline] = useState(true);
   const [features, setFeatures] = useState<FeatureSettings>(DEFAULT_FEATURES);
   const [notice, setNotice] = useState<{ id: number; kind: "success" | "error"; message: string } | null>(null);
@@ -69,7 +69,8 @@ export default function RootLayout({
     const savedStore = localStorage.getItem("tw_store_name");
     if (savedStore) setStoreName(savedStore);
     const savedTagline = localStorage.getItem("tw_app_tagline");
-    if (savedTagline !== null) setAppTagline(savedTagline);
+    if (savedTagline !== null && savedTagline.trim() !== "" && savedTagline !== "SISTEM KASIR PINTAR") setAppTagline(savedTagline);
+    else setAppTagline("SMART RETAIL MANAGEMENT");
 
     const savedFeatures = localStorage.getItem("kasirq_features");
     if (savedFeatures) {
