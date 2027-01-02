@@ -60,6 +60,7 @@ export default function RootLayout({
   const pathname = usePathname();
   const [isPageLoading, setIsPageLoading] = useState(true);
   const pageLoadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pageLoadFallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const routeLoadingRef = useRef(false);
   const pendingApiReadsRef = useRef(0);
@@ -70,6 +71,7 @@ export default function RootLayout({
     pageLoadTimer.current = setTimeout(() => {
       if (pendingApiReadsRef.current === 0) {
         routeLoadingRef.current = false;
+        if (pageLoadFallbackTimer.current) clearTimeout(pageLoadFallbackTimer.current);
         setIsPageLoading(false);
       }
     }, 180);
@@ -79,7 +81,8 @@ export default function RootLayout({
     routeLoadingRef.current = true;
     setIsPageLoading(true);
     if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
-    pageLoadTimer.current = setTimeout(() => {
+    if (pageLoadFallbackTimer.current) clearTimeout(pageLoadFallbackTimer.current);
+    pageLoadFallbackTimer.current = setTimeout(() => {
       routeLoadingRef.current = false;
       pendingApiReadsRef.current = 0;
       setIsPageLoading(false);
@@ -237,6 +240,8 @@ export default function RootLayout({
     return () => {
       window.removeEventListener("kasirq:notice", handleNotice);
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
+      if (pageLoadTimer.current) clearTimeout(pageLoadTimer.current);
+      if (pageLoadFallbackTimer.current) clearTimeout(pageLoadFallbackTimer.current);
       if (window.fetch === wrappedFetch) window.fetch = originalFetch;
       window.alert = originalAlert;
       window.removeEventListener("storage", handleStorage);
