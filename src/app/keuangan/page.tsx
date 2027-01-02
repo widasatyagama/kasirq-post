@@ -139,19 +139,16 @@ export default function KeuanganPage() {
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #059669", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
             <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Total Kas Masuk (Lunas &amp; Pelunasan)</span>
             <strong style={{ fontSize: "1.3rem", color: "#059669", fontWeight: "700" }}>Rp {totalKasMasukKeseluruhan.toLocaleString("id-ID")}</strong>
-            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Seluruh penerimaan yang tercatat pada buku kas.</span>
           </div>
 
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #D97706", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
             <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Total Modal Produk</span>
             <strong style={{ fontSize: "1.3rem", color: "#D97706", fontWeight: "700" }}>Rp {totalModalKeseluruhan.toLocaleString("id-ID")}</strong>
-            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Akumulasi (Harga Beli × Qty)</span>
           </div>
 
           <div className="tw-card" style={{ backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "6px", borderLeft: "4px solid #0284C7", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
             <span style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "600", textTransform: "uppercase" }}>Estimasi Laba Operasional</span>
             <strong style={{ fontSize: "1.3rem", color: "#0284C7", fontWeight: "700" }}>Rp {estimatedProfit.toLocaleString("id-ID")}</strong>
-            <span style={{ fontSize: "0.75rem", color: "#64748B", fontWeight: "500" }}>Penjualan dikurangi HPP dan pengeluaran operasional</span>
           </div>
 
         </div>
