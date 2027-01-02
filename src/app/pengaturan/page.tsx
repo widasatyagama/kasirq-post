@@ -515,7 +515,7 @@ export default function PengaturanPage() {
                 marginBottom: "10px",
               }}
             >
-              Backup Database Lengkap (.json)
+              Backup Database
             </button>
             <button
               onClick={handleExportExcel}
@@ -536,7 +536,7 @@ export default function PengaturanPage() {
                 boxShadow: "0 4px 12px rgba(5, 150, 105, 0.2)",
               }}
             >
-              <span>📊</span>Backup Database (.xlsx)
+              <span>📊</span>Backup Excel
             </button>
           </div>
 
