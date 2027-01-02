@@ -117,7 +117,9 @@ export default function RootLayout({
     const handlePopState = () => startPageLoading();
     const handleBeforeUnload = () => {
     // Tutup seluruh konten sebelum browser meninggalkan halaman / hard reload.
-    document.documentElement.classList.add("kasirq-hard-reset-loading");
+    if (pathname !== "/login" && pathname !== "/setup") {
+      document.documentElement.classList.add("kasirq-hard-reset-loading");
+    }
     startPageLoading();
   };
     document.addEventListener("click", handleDocumentClick, true);
@@ -231,7 +233,7 @@ export default function RootLayout({
       </head>
       <body>
         {isPageLoading && (
-          <div className="kasirq-page-loading" role="progressbar" aria-label="Memuat halaman" aria-valuetext="Halaman sedang dimuat">
+          <div className={`kasirq-page-loading ${pathname !== "/login" && pathname !== "/setup" ? "kasirq-app-loading" : "kasirq-auth-loading"}`} role="progressbar" aria-label="Memuat halaman" aria-valuetext="Halaman sedang dimuat">
             <span />
           </div>
         )}
