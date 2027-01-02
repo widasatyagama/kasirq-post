@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Html5QrcodeScanner } from "html5-qrcode";
 
 type Product = { skuCode: string; name: string; stock: number; unit: string; buyPrice: number; category?: string };
 type Supplier = { id: string; name: string };
@@ -24,6 +25,7 @@ export function PembelianPanel() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [cameraScanIndex, setCameraScanIndex] = useState<number | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -62,6 +64,48 @@ export function PembelianPanel() {
   }, [supplierId]);
 
   const availableProducts = supplierId ? products.filter(product => linkedSkuCodes.includes(product.skuCode)) : products;
+
+  useEffect(() => {
+    if (cameraScanIndex === null) return;
+    let scanner: Html5QrcodeScanner | null = null;
+    let cancelled = false;
+    const readerId = `purchase-barcode-reader-${cameraScanIndex}`;
+    const timer = window.setTimeout(() => {
+      if (cancelled || !document.getElementById(readerId)) return;
+      try {
+        scanner = new Html5QrcodeScanner(readerId, {
+          fps: 12,
+          qrbox: { width: 260, height: 140 },
+          aspectRatio: 1.777,
+          rememberLastUsedCamera: true,
+        }, false);
+        scanner.render((decodedText) => {
+          const code = decodedText.trim();
+          const product = products.find(item => item.skuCode.toLowerCase() === code.toLowerCase());
+          if (!product) {
+            setError("Barcode tidak cocok dengan SKU terdaftar. Periksa kode atau supplier yang dipilih.");
+            return;
+          }
+          if (supplierId && !linkedSkuCodes.includes(product.skuCode)) {
+            setError("SKU hasil scan belum dihubungkan ke supplier yang dipilih.");
+            return;
+          }
+          setError("");
+          setDraft(current => current.map((item, index) => index === cameraScanIndex ? { ...item, skuCode: product.skuCode, unitCost: "" } : item));
+          setCameraScanIndex(null);
+          scanner?.clear().catch(() => {});
+        }, () => {});
+      } catch {
+        setCameraScanIndex(null);
+        setError("Kamera tidak dapat dibuka. Periksa izin kamera dan gunakan HTTPS.");
+      }
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (scanner) scanner.clear().catch(() => {});
+    };
+  }, [cameraScanIndex, products, supplierId, linkedSkuCodes]);
 
   const total = useMemo(() => draft.reduce((sum, item) => {
     const product = products.find(p => p.skuCode === item.skuCode);
@@ -168,6 +212,16 @@ export function PembelianPanel() {
           </label>}
         </div>
         {paymentMethod === "TEMPO" && <p style={{ margin: 0, color: "#92400E", fontSize: "0.8rem" }}>Pembelian dicatat sebagai hutang supplier. Saldo hutang akan berkurang setiap kali pembayaran dicatat.</p>}
+        {cameraScanIndex !== null && (
+          <div style={{ padding: 12, border: "1px solid #BAE6FD", borderRadius: 9, background: "#F0F9FF" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 8 }}>
+              <p style={{ margin: 0, color: "#075985", fontSize: "0.8rem" }}>Arahkan kamera perangkat ke barcode SKU. Izinkan akses kamera saat diminta; HTTPS atau localhost diperlukan.</p>
+              <button type="button" onClick={() => setCameraScanIndex(null)} style={{ padding: "6px 9px", border: "1px solid #CBD5E1", borderRadius: 6, background: "#fff", color: "#334155" }}>Tutup</button>
+            </div>
+            <div id={`purchase-barcode-reader-${cameraScanIndex}`} style={{ width: "100%", maxWidth: 480, margin: "0 auto" }} />
+          </div>
+        )}
+
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 650, fontSize: "0.82rem" }}>
             <thead><tr style={{ background: "#F8FAFC", color: "#334155" }}>
@@ -180,10 +234,13 @@ export function PembelianPanel() {
                 const subtotal = (Number(item.quantity) || 0) * (Number.isFinite(cost) ? cost : 0);
                 return <tr key={index}>
                   <td style={{ padding: 8, borderBottom: "1px solid #F1F5F9", minWidth: 250 }}>
-                    <select required value={item.skuCode} onChange={e => updateItem(index, { skuCode: e.target.value, unitCost: "" })} style={{ width: "100%", padding: 9, border: "1px solid #CBD5E1", borderRadius: 6, background: "#fff", color: "#0F172A" }}>
-                      <option value="">{supplierId && supplierLinksLoaded && linkedSkuCodes.length === 0 ? "Supplier belum memiliki barang terhubung" : "Pilih SKU terdaftar"}</option>
-                      {availableProducts.map(p => <option key={p.skuCode} value={p.skuCode}>{p.skuCode} — {p.name} (stok: {p.stock} {p.unit})</option>)}
-                    </select>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <select required value={item.skuCode} onChange={e => updateItem(index, { skuCode: e.target.value, unitCost: "" })} style={{ width: "100%", padding: 9, border: "1px solid #CBD5E1", borderRadius: 6, background: "#fff", color: "#0F172A" }}>
+                        <option value="">{supplierId && supplierLinksLoaded && linkedSkuCodes.length === 0 ? "Supplier belum memiliki barang terhubung" : "Pilih SKU terdaftar"}</option>
+                        {availableProducts.map(p => <option key={p.skuCode} value={p.skuCode}>{p.skuCode} — {p.name} (stok: {p.stock} {p.unit})</option>)}
+                      </select>
+                      <button type="button" onClick={() => setCameraScanIndex(index)} style={{ padding: "7px 9px", border: "1px solid #0284C7", borderRadius: 6, background: "#F0F9FF", color: "#0369A1", fontSize: "0.76rem", fontWeight: 700 }}>Scan Barcode dengan Kamera</button>
+                    </div>
                   </td>
                   <td style={{ padding: 8, borderBottom: "1px solid #F1F5F9" }}><input required type="number" min="0.0001" step="any" value={item.quantity} onChange={e => updateItem(index, { quantity: e.target.value })} style={{ width: 110, padding: 9, border: "1px solid #CBD5E1", borderRadius: 6, color: "#0F172A" }} /></td>
                   <td style={{ padding: 8, borderBottom: "1px solid #F1F5F9" }}><input type="number" min="0" step="any" placeholder={product ? String(product.buyPrice) : "Harga modal"} value={item.unitCost} onChange={e => updateItem(index, { unitCost: e.target.value })} style={{ width: 150, padding: 9, border: "1px solid #CBD5E1", borderRadius: 6, color: "#0F172A" }} /></td>
