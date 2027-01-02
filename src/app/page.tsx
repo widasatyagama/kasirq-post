@@ -162,7 +162,6 @@ export default function DashboardPage() {
     <main className="tw-main dashboard-page">
       <header className="dashboard-heading">
         <div>
-          <div className="dashboard-eyebrow">RINGKASAN OPERASIONAL</div>
           <h1>DASHBOARD TOKO</h1>
           <p>Pantau penjualan dan persediaan dalam satu tampilan.</p>
         </div>
