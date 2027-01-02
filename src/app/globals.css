@@ -438,8 +438,11 @@ input[type="number"]::-webkit-outer-spin-button {
 
 /* Area kerja saja yang ditutup; sidebar tetap terlihat dan siap digunakan. */
 .kasirq-page-loading.kasirq-app-loading {
-  left: 260px;
+  inset: 0 0 auto 260px;
   width: calc(100vw - 260px);
+  height: 3px;
+  background: transparent;
+  pointer-events: none;
 }
 .kasirq-page-loading.kasirq-auth-loading {
   left: 0;
@@ -491,8 +494,18 @@ html.kasirq-hard-reset-loading::after {
   100% { transform: translateX(310%); }
 }
 
+/* Smoothly reveal every module after its route has committed. */
+.tw-dashboard > div:last-child > .tw-main {
+  animation: kasirq-content-enter 180ms ease-out both;
+}
+@keyframes kasirq-content-enter {
+  from { opacity: 0.82; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .kasirq-page-loading span { animation-duration: 2.5s; }
+  .kasirq-page-loading span { animation: none; width: 100%; }
+  .tw-dashboard > div:last-child > .tw-main { animation: none; }
 }
 
 
