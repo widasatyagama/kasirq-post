@@ -201,6 +201,7 @@ export default function PengaturanPage() {
 
       const data = backup.data;
       const products = Array.isArray(data.products) ? data.products : [];
+      if (products.length !== 242 || Number(backup.recordCounts?.products) !== 242) throw new Error("Backup Excel tidak mencakup tepat 242 SKU. Export dan Reset dibatalkan.");
       const sales = Array.isArray(data.sales) ? data.sales : [];
       const finances = Array.isArray(data.finances) ? data.finances : [];
       const customers = Array.isArray(data.customers) ? data.customers : [];
