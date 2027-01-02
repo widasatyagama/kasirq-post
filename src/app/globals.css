@@ -759,7 +759,9 @@ img, video, canvas, svg { max-width: 100%; }
     left: max(12px, env(safe-area-inset-left));
   }
   .kasirq-page-loading.kasirq-app-loading { left: 0; width: 100vw; }
-  html.kasirq-hard-reset-loading::before, html.kasirq-hard-reset-loading::after { left: 0; }
+  /* Cover the page header/content during hard refresh, while keeping the menu control visible. */
+  html.kasirq-hard-reset-loading::before { top: 58px !important; left: 0; }
+  html.kasirq-hard-reset-loading::after { top: 58px !important; left: 0; }
 }
 @media (min-width: 769px) {
   .kasirq-mobile-menu-toggle, .kasirq-sidebar-backdrop { display: none !important; }
