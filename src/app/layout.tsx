@@ -267,6 +267,7 @@ export default function RootLayout({
           
           {/* SIDEBAR / NAVBAR GLOBAL */}
           <div
+            className="tw-sidebar-shell"
             style={{
               width: "260px",
               position: "fixed",
@@ -375,6 +376,7 @@ export default function RootLayout({
 
           {/* KONTEN UTAMA HALAMAN */}
           <div
+            className="tw-content-shell"
             style={{
               flex: 1,
               marginLeft: "260px",
