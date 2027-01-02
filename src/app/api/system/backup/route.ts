@@ -38,12 +38,9 @@ export async function GET() {
       return [key, allRows] as const;
     }));
     const data = Object.fromEntries(entries);
-    if (data.products.length !== 242) {
-      throw new Error(`Backup ditolak: ditemukan ${data.products.length} SKU, seharusnya 242. Tidak ada data yang diubah.`);
-    }
     const recordCounts = Object.fromEntries(entries.map(([key, rows]) => [key, rows.length]));
     const backup = {
-      format: "kasirq-database-backup", version: 3, createdAt: new Date().toISOString(),
+      format: "kasirq-database-backup", version: 4, createdAt: new Date().toISOString(),
       includes: tables.map(([, table]) => table),
       recordCounts,
       protectedMasterData: ["tw_products (SKU, nama, kategori, harga beli, harga retail, harga grosir, stok, unit, status)", "tw_categories"],
