@@ -18,6 +18,10 @@ begin
     raise exception 'SKU_COUNT_MISMATCH: expected 242 master SKU rows, found %', v_sku_count;
   end if;
 
+  if exists (select 1 from public.tw_purchases where supplier_id is not null) then
+    raise exception 'SUPPLIER_PURCHASE_DEPENDENCY: supplier records are referenced by purchase history';
+  end if;
+
   delete from public.tw_supplier_products;
   get diagnostics v_supplier_products = row_count;
 
