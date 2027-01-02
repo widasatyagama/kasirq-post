@@ -125,16 +125,30 @@ export default function PengaturanPage() {
   };
 
   const handleToggleFeature = (key: keyof FeatureSettings) => {
-    const updated = {
-      ...features,
-      [key]: !features[key],
-    };
-    setFeatures(updated);
-    localStorage.setItem("kasirq_features", JSON.stringify(updated));
-    window.dispatchEvent(new Event("storage"));
-
-    setMessage(`Status fitur "${key === "pembelian" ? "Hutang & Piutang" : key}" berhasil diubah!`);
-    setTimeout(() => setMessage(""), 3000);
+    const featureName = key === "pembelian" ? "Hutang & Piutang" : key;
+    const isCurrentlyEnabled = features[key];
+    if (isCurrentlyEnabled) {
+      const firstApproval = window.confirm(
+        `Persetujuan 1 dari 2\\n\\nAnda akan menonaktifkan fitur "${featureName}". Lanjutkan ke konfirmasi akhir?`
+      );
+      if (!firstApproval) return;
+      const secondApproval = window.confirm(
+        `Persetujuan 2 dari 2\\n\\nNonaktifkan "${featureName}" sekarang? Menu fitur akan disembunyikan dari navigasi.`
+      );
+      if (!secondApproval) return;
+    }
+    const updated = { ...features, [key]: !isCurrentlyEnabled };
+    try {
+      localStorage.setItem("kasirq_features", JSON.stringify(updated));
+      setFeatures(updated);
+      window.dispatchEvent(new Event("storage"));
+      setMessage(isCurrentlyEnabled
+        ? `Fitur "${featureName}" berhasil dinonaktifkan setelah dua persetujuan.`
+        : `Fitur "${featureName}" berhasil diaktifkan.`);
+    } catch {
+      setMessage("Perubahan fitur gagal disimpan. Periksa penyimpanan browser.");
+    }
+    setTimeout(() => setMessage(""), 5000);
   };
 
   const handleDownloadDatabaseBackup = async () => {
