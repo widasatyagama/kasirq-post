@@ -167,8 +167,9 @@ export default function DashboardPage() {
           <p>Pantau penjualan dan persediaan dalam satu tampilan.</p>
         </div>
         <div className="dashboard-clock" aria-label="Waktu Indonesia Barat">
-          <strong>{jakartaNow ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "2-digit", month: "long", year: "numeric" }).format(jakartaNow) : "Memuat tanggal…"}</strong>
-          <span>{jakartaNow ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(jakartaNow) + " WIB" : "--:--:-- WIB"}</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 13v4l2 1"/></svg>
+          <strong>{jakartaNow ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric" }).format(jakartaNow) : "Memuat tanggal…"}</strong>
+          <span>{jakartaNow ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(jakartaNow) + " WIB" : "--:-- WIB"}</span>
         </div>
       </header>
 
@@ -250,9 +251,9 @@ export default function DashboardPage() {
         .dashboard-eyebrow { color:#64748b; font-size:.68rem; font-weight:800; letter-spacing:.13em; margin-bottom:5px; }
         .dashboard-heading h1 { color:#0f172a; font-size:1.35rem; line-height:1.25; font-weight:750; }
         .dashboard-heading p { color:#64748b; font-size:.83rem; margin-top:5px; }
-        .dashboard-clock { display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0; color:#0f172a; text-align:right; font-variant-numeric:tabular-nums; }
-        .dashboard-clock strong { font-size:.82rem; font-weight:700; }
-        .dashboard-clock span { color:#0f766e; font-size:1.12rem; font-weight:800; letter-spacing:.045em; }
+        .dashboard-clock { display:flex; flex-direction:row; align-items:center; gap:9px; flex-shrink:0; color:#0b63ce; font-variant-numeric:tabular-nums; white-space:nowrap; }
+        .dashboard-clock strong { color:#334155; font-size:.78rem; font-weight:650; }
+        .dashboard-clock span { color:#0b63ce; font-size:.82rem; font-weight:750; }
         .dashboard-alert { margin:14px 24px 0; padding:12px 15px; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; color:#9a3412; font-size:.78rem; }
         .dashboard-alert ul { margin:6px 0 5px 18px; }
         .dashboard-alert span { color:#7c2d12; }
@@ -303,13 +304,7 @@ export default function DashboardPage() {
         }
         .dashboard-eyebrow { color: #0b63ce; }
         .dashboard-heading h1 { color: #102b50; letter-spacing: -.025em; }
-        .dashboard-clock {
-          padding: 10px 14px;
-          border: 1px solid #c8dcf2;
-          border-radius: 12px;
-          background: linear-gradient(145deg, #f4f9ff, #eaf3ff);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
-        }
+        .dashboard-clock { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
         .dashboard-clock span { color: #0759b5; }
         .dashboard-metric {
           position: relative;
