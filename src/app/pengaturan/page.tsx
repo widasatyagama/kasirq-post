@@ -27,6 +27,7 @@ export default function PengaturanPage() {
   };
   const [storeName, setStoreName] = useState("KASIRQ STORE");
   const [appName, setAppName] = useState("KasirQ Retail Management");
+  const [appTagline, setAppTagline] = useState("SISTEM KASIR PINTAR");
   const [storeAddress, setStoreAddress] = useState("Jl. Gatot Subroto No. 88, Solo");
   const [storePhone, setStorePhone] = useState("081234567890");
   const [thermalSize, setThermalSize] = useState("80 mm (Standar POS)");
@@ -49,6 +50,8 @@ export default function PengaturanPage() {
 
     const savedApp = localStorage.getItem("tw_app_name");
     if (savedApp) setAppName(savedApp);
+    const savedTagline = localStorage.getItem("tw_app_tagline");
+    if (savedTagline !== null) setAppTagline(savedTagline);
 
     const savedAddress = localStorage.getItem("tw_store_address");
     if (savedAddress) setStoreAddress(savedAddress);
@@ -82,6 +85,7 @@ export default function PengaturanPage() {
     e.preventDefault();
     localStorage.setItem("tw_store_name", storeName);
     localStorage.setItem("tw_app_name", appName);
+    localStorage.setItem("tw_app_tagline", appTagline);
     localStorage.setItem("tw_store_address", storeAddress);
     localStorage.setItem("tw_store_phone", storePhone);
     window.dispatchEvent(new Event("storage"));
@@ -315,6 +319,18 @@ export default function PengaturanPage() {
                     style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.8rem", color: "#334155", marginBottom: "4px", fontWeight: "600" }}>Tagline Sidebar</label>
+                <input
+                  type="text"
+                  value={appTagline}
+                  onChange={(e) => setAppTagline(e.target.value)}
+                  placeholder="Contoh: SISTEM KASIR PINTAR"
+                  maxLength={80}
+                  style={{ width: "100%", padding: "8px 12px", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: "8px", color: "#0F172A", fontSize: "0.85rem", fontWeight: "500" }}
+                />
               </div>
 
               <div>
