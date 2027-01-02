@@ -58,7 +58,7 @@ export default function RootLayout({
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noticeId = useRef(0);
   const pathname = usePathname();
-  const [isPageLoading, setIsPageLoading] = useState(true);
+  const [isPageLoading, setIsPageLoading] = useState(false);
   const pageLoadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pageLoadFallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
