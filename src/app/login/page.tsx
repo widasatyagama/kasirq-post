@@ -74,7 +74,8 @@ export default function LoginPage() {
 
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, boxSizing: "border-box", background: "#F1F5F9" }}>
-      <div style={{ width: "100%", maxWidth: setupRequired ? 860 : 400 }}>
+      <div style={{ width: "100%", maxWidth: setupRequired ? 860 : 400, position: "relative", paddingTop: 48 }}>
+        <div style={{ position: "absolute", top: 0, right: 0, zIndex: 2 }}><PWAInstallButton /></div>
         <h1 aria-label="KasirQ" style={{ textAlign: "center", fontSize: 34, fontWeight: 800, letterSpacing: "-1.2px", margin: "0 0 28px" }}>
           <span style={{ color: "#0F172A" }}>Kasir</span><span style={{ color: "#16A34A" }}>Q</span>
         </h1>
@@ -110,7 +111,6 @@ export default function LoginPage() {
             </form>
           )}
         </div>
-        <PWAInstallButton />
         <footer style={{ marginTop: 18, textAlign: "center", color: "#64748B", fontSize: 12 }}>
           Powered by <span style={{ color: "#16A34A", fontWeight: 700 }}>HexaCore</span>
         </footer>
